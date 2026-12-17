@@ -639,7 +639,13 @@ export default function App() {
     if (!viewport) return;
     const updateKeyboardState = () => {
       const viewportReduction = Math.max(window.innerHeight, window.screen.height) - viewport.height;
-      const keyboardLikelyOpen = viewportReduction > 180;
+      const activeElement = document.activeElement;
+      const isTypingControl =
+        activeElement instanceof HTMLInputElement ||
+        activeElement instanceof HTMLTextAreaElement ||
+        activeElement instanceof HTMLSelectElement ||
+        (activeElement instanceof HTMLElement && activeElement.isContentEditable);
+      const keyboardLikelyOpen = isTypingControl && viewportReduction > 180;
       document.documentElement.classList.toggle('fb-keyboard-open', keyboardLikelyOpen);
     };
     viewport.addEventListener('resize', updateKeyboardState);
@@ -2186,6 +2192,14 @@ export default function App() {
             onClose={() => setIsRegistrationModalOpen(false)}
             currentProfile={studentProfile}
             onSaveProfile={handleSaveProfile}
+            onOpenSettings={() => {
+              setIsRegistrationModalOpen(false);
+              setIsSettingsModalOpen(true);
+            }}
+            onOpenStudyData={() => {
+              setIsRegistrationModalOpen(false);
+              handleOpenStudyData();
+            }}
           />
         </Suspense>
       )}
