@@ -846,14 +846,14 @@ export default function App() {
     if (wasCreated) confetti({ particleCount: 50, spread: 60 });
   };
 
-  const handleDeleteMaterial = (id: string) => {
+  const handleDeleteMaterial = (id: string): string | null => {
     const deletedMaterial = materials.find((material) => material.id === id);
     if (session?.user && deletedMaterial) {
       try {
         recordStudyDeletion(session.user.id, 'study_materials', deletedMaterial.id);
       } catch (error) {
-        window.alert(error instanceof Error ? error.message : 'Could not record this deletion for cloud sync.');
-        return;
+        console.error('Could not record the material deletion for cloud sync', error);
+        return error instanceof Error ? error.message : 'Could not record this deletion for cloud sync.';
       }
     }
     setMaterials((current) => current.filter((material) => material.id !== id));
@@ -868,6 +868,7 @@ export default function App() {
       saveDailyGoal(next);
       return next;
     });
+    return null;
   };
 
   const handleUpdateProgress = (id: string, newPagesRead: number, newStatus?: ReadingStatus) => {
@@ -1040,7 +1041,8 @@ export default function App() {
     };
 
   const handleImportLegacyDeviceData = async () => {
-    if (!session?.user) return;
+    if (!session?.user || isLocalDemoUser || isImportingLegacyData) return;
+    setIsImportingLegacyData(true);
     try {
       const [legacyMaterials, legacyTips] = await Promise.all([
         loadMaterialsFromDB('local'),
@@ -1078,6 +1080,8 @@ export default function App() {
     } catch (error) {
       console.error('Could not import the existing local study library', error);
       window.alert(error instanceof Error ? error.message : 'Could not import the existing local study library.');
+    } finally {
+      setIsImportingLegacyData(false);
     }
   };
 
@@ -2180,6 +2184,14 @@ export default function App() {
             allMaterials={materials}
             allTips={tips}
             onImportData={handleImportData}
+            storageMode={!session?.user || isLocalDemoUser ? 'local' : 'cloud'}
+            cloudReady={cloudReady}
+            cloudSyncError={cloudSyncError}
+            isRetryingSync={isRetryingSync}
+            onRetryCloudSync={() => void handleRetryCloudSync()}
+            legacyImportAvailable={Boolean(session?.user && !isLocalDemoUser && legacyDataAvailable && !legacyImportUsed)}
+            isImportingLegacyData={isImportingLegacyData}
+            onImportLegacyData={() => void handleImportLegacyDeviceData()}
           />
         </Suspense>
       )}

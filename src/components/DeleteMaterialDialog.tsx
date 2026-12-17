@@ -3,12 +3,14 @@ import { AlertTriangle, X } from 'lucide-react';
 
 interface DeleteMaterialDialogProps {
   materialTitle: string;
+  errorMessage?: string;
   onCancel: () => void;
   onConfirm: () => void;
 }
 
 export const DeleteMaterialDialog: React.FC<DeleteMaterialDialogProps> = ({
   materialTitle,
+  errorMessage = '',
   onCancel,
   onConfirm,
 }) => {
@@ -50,6 +52,11 @@ export const DeleteMaterialDialog: React.FC<DeleteMaterialDialogProps> = ({
             <X className="h-4 w-4" />
           </button>
         </div>
+        {errorMessage && (
+          <p role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+            The material was not deleted. {errorMessage}
+          </p>
+        )}
         <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button
             type="button"

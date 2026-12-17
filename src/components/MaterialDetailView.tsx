@@ -58,6 +58,7 @@ export const MaterialDetailView: React.FC<MaterialDetailViewProps> = ({
   const [copiedCode, setCopiedCode] = useState(false);
   const [downloadError, setDownloadError] = useState('');
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   // Toggle mastered takeaway
   const toggleMastered = (idx: number) => {
@@ -163,7 +164,10 @@ export const MaterialDetailView: React.FC<MaterialDetailViewProps> = ({
           </button>
 
           <button
-            onClick={() => setIsDeleteDialogOpen(true)}
+            onClick={() => {
+              setDeleteError('');
+              setIsDeleteDialogOpen(true);
+            }}
             className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
             title="Delete Material"
             aria-label="Delete material"
@@ -933,10 +937,19 @@ export const MaterialDetailView: React.FC<MaterialDetailViewProps> = ({
       {isDeleteDialogOpen && (
         <DeleteMaterialDialog
           materialTitle={material.title}
-          onCancel={() => setIsDeleteDialogOpen(false)}
-          onConfirm={() => {
+          errorMessage={deleteError}
+          onCancel={() => {
             setIsDeleteDialogOpen(false);
-            onDelete(material.id);
+            setDeleteError('');
+          }}
+          onConfirm={() => {
+            const error = onDelete(material.id);
+            if (error) {
+              setDeleteError(error);
+              return;
+            }
+            setIsDeleteDialogOpen(false);
+            setDeleteError('');
             onBack();
           }}
         />

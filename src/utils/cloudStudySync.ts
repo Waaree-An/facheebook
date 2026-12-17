@@ -4,6 +4,7 @@ import type { ReadingMaterial, StudyTip } from '../types';
 type SyncItem = ReadingMaterial | StudyTip;
 type CollectionName = 'study_materials' | 'study_tips';
 type CloudRow = { id: string; payload: SyncItem | null; updated_at: string; deleted_at: string | null };
+type CloudUpsert = { id: string; user_id: string; payload: SyncItem | null; updated_at: string; deleted_at: string | null };
 type Tombstone = { deletedAt: string; payload?: SyncItem };
 type Tombstones = Record<string, Tombstone>;
 export type StudySyncConflict = {
@@ -31,6 +32,13 @@ function canonicalize(value: unknown): unknown {
     );
   }
   return value;
+}
+
+function cloudRowMatches(cloud: CloudRow | undefined, desired: CloudUpsert): boolean {
+  if (!cloud) return false;
+  return cloud.updated_at === desired.updated_at
+    && cloud.deleted_at === desired.deleted_at
+    && JSON.stringify(canonicalize(cloud.payload)) === JSON.stringify(canonicalize(desired.payload));
 }
 
 function readTombstones(userId: string, collection: CollectionName): Tombstones {
@@ -137,7 +145,7 @@ export async function syncStudyCollection<T extends SyncItem>(
     }];
   });
   const ids = new Set([...localById.keys(), ...cloudById.keys(), ...Object.keys(tombstones)]);
-  const upserts: Array<{ id: string; user_id: string; payload: SyncItem | null; updated_at: string; deleted_at: string | null }> = [];
+  const upserts: CloudUpsert[] = [];
   const merged: T[] = [];
 
   for (const id of ids) {
@@ -146,13 +154,14 @@ export async function syncStudyCollection<T extends SyncItem>(
     const tombstone = tombstones[id];
     const deletedAt = tombstone?.deletedAt;
     if (deletedAt && (!cloud || Date.parse(deletedAt) >= Date.parse(cloud.updated_at))) {
-      upserts.push({
+      const tombstoneRow: CloudUpsert = {
         id,
         user_id: userId,
         payload: cloud?.payload ?? tombstone.payload ?? null,
         updated_at: deletedAt,
         deleted_at: deletedAt,
-      });
+      };
+      if (!cloudRowMatches(cloud, tombstoneRow)) upserts.push(tombstoneRow);
       continue;
     }
 
@@ -169,7 +178,14 @@ export async function syncStudyCollection<T extends SyncItem>(
     if (!winner) continue;
     const payload = preserveLocalAttachmentData(winner, local);
     const timestamp = cloudIsNewer ? cloud!.updated_at : new Date(itemTimestamp(winner) || Date.now()).toISOString();
-    upserts.push({ id, user_id: userId, payload: withoutAttachmentData(payload), updated_at: timestamp, deleted_at: null });
+    const activeRow: CloudUpsert = {
+      id,
+      user_id: userId,
+      payload: withoutAttachmentData(payload),
+      updated_at: timestamp,
+      deleted_at: null,
+    };
+    if (!cloudRowMatches(cloud, activeRow)) upserts.push(activeRow);
     merged.push(payload as T);
     if (deletedAt) delete tombstones[id];
   }

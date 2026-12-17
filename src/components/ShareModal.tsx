@@ -13,6 +13,14 @@ interface ShareModalProps {
   allMaterials: ReadingMaterial[];
   allTips: StudyTip[];
   onImportData: (materials: ReadingMaterial[], tips?: StudyTip[]) => { materialsAdded: number; tipsAdded: number };
+  storageMode: 'local' | 'cloud';
+  cloudReady: boolean;
+  cloudSyncError: string;
+  isRetryingSync: boolean;
+  onRetryCloudSync: () => void;
+  legacyImportAvailable: boolean;
+  isImportingLegacyData: boolean;
+  onImportLegacyData: () => void;
 }
 
 export const ShareModal: React.FC<ShareModalProps> = ({
@@ -22,14 +30,64 @@ export const ShareModal: React.FC<ShareModalProps> = ({
   allMaterials,
   allTips,
   onImportData,
+  storageMode,
+  cloudReady,
+  cloudSyncError,
+  isRetryingSync,
+  onRetryCloudSync,
+  legacyImportAvailable,
+  isImportingLegacyData,
+  onImportLegacyData,
 }) => {
   const [activeTab, setActiveTab] = useState<'card' | 'export' | 'import'>(
     materialToShare ? 'card' : 'export'
   );
   const [copied, setCopied] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const [importStatus, setImportStatus] = useState<{ kind: 'success' | 'error' | 'info'; message: string } | null>(null);
   const [isImporting, setIsImporting] = useState(false);
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusableSelector = 'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    const getFocusableElements = () => Array.from(
+      dialogRef.current?.querySelectorAll<HTMLElement>(focusableSelector) ?? []
+    ).filter((element) => element.getClientRects().length > 0);
+
+    (getFocusableElements()[0] ?? dialogRef.current)?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const focusableElements = getFocusableElements();
+      const first = focusableElements[0];
+      const last = focusableElements[focusableElements.length - 1];
+      if (!first || !last) {
+        event.preventDefault();
+        dialogRef.current?.focus();
+      } else if (event.shiftKey && (document.activeElement === first || !dialogRef.current?.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !dialogRef.current?.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      previousFocus?.focus();
+    };
+  }, [isOpen]);
 
   React.useEffect(() => {
     if (isOpen) {
@@ -214,7 +272,14 @@ Shared from FacheeBook Study Space`;
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-[#111619] rounded-3xl shadow-2xl border border-slate-700 max-w-lg w-full p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="study-data-dialog-title"
+        ref={dialogRef}
+        tabIndex={-1}
+        className="bg-[#111619] rounded-3xl shadow-2xl border border-slate-700 max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150"
+      >
         
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-700 pb-3">
@@ -222,14 +287,86 @@ Shared from FacheeBook Study Space`;
             <div className="w-8 h-8 rounded-xl bg-indigo-500/10 text-indigo-300 flex items-center justify-center font-bold">
               <Share2 className="w-4 h-4" />
             </div>
-            <h3 className="font-extrabold text-base text-white">
-              Share & Exchange Study Materials
+            <h3 id="study-data-dialog-title" className="font-extrabold text-base text-white">
+              {materialToShare ? 'Share & Exchange Study Materials' : 'Study Data & Backup'}
             </h3>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-white">
+          <button type="button" onClick={onClose} aria-label="Close study data" className="text-slate-400 hover:text-white">
             <X className="w-4 h-4" />
           </button>
         </div>
+
+        {!materialToShare && (
+          <section aria-label="Storage and sync status" className="space-y-3">
+            <div className={`rounded-2xl border p-4 ${
+              cloudSyncError
+                ? 'border-rose-300 bg-rose-50'
+                : storageMode === 'local'
+                  ? 'border-amber-300 bg-amber-50'
+                  : 'border-emerald-300 bg-emerald-50'
+            }`}>
+              <div className="flex items-start gap-3">
+                {cloudSyncError
+                  ? <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" />
+                  : storageMode === 'local'
+                    ? <BookOpen className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+                    : cloudReady
+                      ? <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
+                      : <span className="mt-0.5 h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-sky-700/25 border-t-sky-700" aria-hidden="true" />}
+                <div className="min-w-0 flex-1">
+                  <h4 className={`text-sm font-bold ${
+                    cloudSyncError ? 'text-rose-900' : storageMode === 'local' ? 'text-amber-900' : 'text-emerald-900'
+                  }`}>
+                    {cloudSyncError
+                      ? 'Cloud sync needs attention'
+                      : storageMode === 'local'
+                        ? 'Local library'
+                        : cloudReady
+                          ? 'Cloud library connected'
+                          : 'Connecting to your cloud library'}
+                  </h4>
+                  <p className="mt-1 text-xs leading-5 text-slate-700">
+                    {cloudSyncError || (storageMode === 'local'
+                      ? 'Your library is saved on this device. Sign in to sync materials and study tips across devices.'
+                      : cloudReady
+                        ? 'Materials and study tips sync for this account. Attachments and voice recordings stay on this device.'
+                        : 'Your account data is available on this device while the connection is being checked.')}
+                  </p>
+                  {cloudSyncError && (
+                    <button
+                      type="button"
+                      onClick={onRetryCloudSync}
+                      disabled={isRetryingSync}
+                      aria-busy={isRetryingSync}
+                      className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-lg border border-rose-400 px-3 py-1.5 text-xs font-bold text-rose-900 disabled:cursor-wait disabled:opacity-70"
+                    >
+                      {isRetryingSync && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current/30 border-t-current" aria-hidden="true" />}
+                      {isRetryingSync ? 'Syncing your library…' : 'Try syncing again'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {legacyImportAvailable && (
+              <div className="flex flex-col gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h4 className="text-sm font-bold text-amber-900">Existing local library found</h4>
+                  <p className="mt-1 text-xs leading-5 text-amber-900">Import it into this account. Your original on-device library will remain untouched.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onImportLegacyData}
+                  disabled={isImportingLegacyData}
+                  aria-busy={isImportingLegacyData}
+                  className="min-h-10 shrink-0 rounded-xl bg-amber-300 px-3 py-2 text-xs font-bold text-slate-950 disabled:cursor-wait disabled:opacity-70"
+                >
+                  {isImportingLegacyData ? 'Importing…' : 'Review and import'}
+                </button>
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Tab Controls */}
         <div className="flex bg-slate-800 p-1 rounded-2xl text-xs font-bold">
@@ -249,7 +386,7 @@ Shared from FacheeBook Study Space`;
               activeTab === 'export' ? 'bg-slate-700 text-indigo-300 shadow-xs' : 'text-slate-300'
             }`}
           >
-            Export All Library
+            Export backup
           </button>
           <button
             onClick={() => setActiveTab('import')}
@@ -257,7 +394,7 @@ Shared from FacheeBook Study Space`;
               activeTab === 'import' ? 'bg-slate-700 text-indigo-300 shadow-xs' : 'text-slate-300'
             }`}
           >
-            Import Classmate Packet
+            Import backup
           </button>
         </div>
 
