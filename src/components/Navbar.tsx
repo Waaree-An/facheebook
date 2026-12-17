@@ -16,6 +16,7 @@ import {
   ChevronDown,
   UserRound,
   UsersRound,
+  Target,
 } from 'lucide-react';
 
 import {
@@ -31,9 +32,9 @@ interface NavbarProps {
   isNavigationHidden: boolean;
   onRevealNavigation: () => void;
   materials: ReadingMaterial[];
-  currentTab: 'home' | 'materials' | 'roadmap' | 'tips' | 'community' | 'flashcards' | 'about';
+  currentTab: 'home' | 'today' | 'materials' | 'roadmap' | 'tips' | 'community' | 'flashcards' | 'about';
   onSelectTab: (
-    tab: 'home' | 'materials' | 'roadmap' | 'tips' | 'community' | 'flashcards' | 'about'
+    tab: 'home' | 'today' | 'materials' | 'roadmap' | 'tips' | 'community' | 'flashcards' | 'about'
   ) => void;
   onOpenAddModal: () => void;
   onOpenTimerModal: () => void;
@@ -131,6 +132,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const navItems = [
     { id: 'home' as const, label: 'Home', icon: House },
+    { id: 'today' as const, label: 'Today', icon: Target },
     { id: 'materials' as const, label: 'Library', icon: BookOpen },
     { id: 'roadmap' as const, label: 'Progress', icon: Route },
     { id: 'tips' as const, label: 'Tips', icon: Lightbulb },

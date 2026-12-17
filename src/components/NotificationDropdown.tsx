@@ -149,7 +149,7 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
                 <span className="font-extrabold text-indigo-700 font-mono">{thresholdDays} Days</span>
               </div>
               <div className="flex items-center gap-1 justify-between">
-                {[1, 2, 3, 5, 7, 14].map((d) => (
+                {[1, 2, 3, 5, 7, 10, 14].map((d) => (
                   <button
                     key={d}
                     onClick={() => onSetThresholdDays(d)}

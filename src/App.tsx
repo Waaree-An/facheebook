@@ -160,11 +160,12 @@ export default function App() {
   const [legacyImportUsed, setLegacyImportUsed] = useState(() => {
     try { return localStorage.getItem('fachee_legacy_imported') === '1'; } catch { return false; }
   });
+  const [isImportingLegacyData, setIsImportingLegacyData] = useState(false);
   const dataScope = isLocalDemoUser || !session?.user?.id ? 'local' : `account_${session.user.id}`;
-  const [currentTab, setCurrentTab] = useState<'home' | 'materials' | 'roadmap' | 'tips' | 'community' | 'flashcards' | 'about'>('home');
+  const [currentTab, setCurrentTab] = useState<'home' | 'today' | 'materials' | 'roadmap' | 'tips' | 'community' | 'flashcards' | 'about'>('home');
   const [selectedMaterialDetail, setSelectedMaterialDetail] = useState<ReadingMaterial | null>(null);
   const [areNavigationBarsHidden, setAreNavigationBarsHidden] = useState(false);
-  const [isMobileDockVisible, setIsMobileDockVisible] = useState(false);
+  const [isMobileDockVisible, setIsMobileDockVisible] = useState(true);
   const previousScrollYRef = useRef(0);
   const scrollDirectionRef = useRef<'up' | 'down' | null>(null);
   const scrollDirectionStartRef = useRef(0);
@@ -175,7 +176,7 @@ export default function App() {
 
       if (scrollY < 72) {
         setAreNavigationBarsHidden(false);
-        setIsMobileDockVisible(false);
+        setIsMobileDockVisible(true);
         scrollDirectionRef.current = null;
         scrollDirectionStartRef.current = scrollY;
       } else if (scrollY !== previousScrollYRef.current) {
@@ -186,7 +187,7 @@ export default function App() {
         }
         if (Math.abs(scrollY - scrollDirectionStartRef.current) >= 120) {
           setAreNavigationBarsHidden(direction === 'down');
-          setIsMobileDockVisible(direction === 'down');
+          setIsMobileDockVisible(true);
           scrollDirectionStartRef.current = scrollY;
         }
       }
@@ -1172,10 +1173,37 @@ export default function App() {
     setCurrentTab(tab);
   };
 
+  const handleOpenToday = () => {
+    setSelectedMaterialDetail(null);
+    setCurrentTab('today');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   // Subject list from existing materials
   const availableSubjects = Array.from(new Set(materials.map((m) => m.subject).filter(Boolean)));
+  const dailyPageProgress = dailyGoal.targetPages > 0
+    ? Math.min(100, Math.round((dailyGoal.pagesCompleted / dailyGoal.targetPages) * 100))
+    : 0;
+  const dailyReviewProgress = dailyGoal.targetMaterials > 0
+    ? Math.min(100, Math.round((dailyGoal.materialsReviewedIds.length / dailyGoal.targetMaterials) * 100))
+    : 0;
+  const dailyProgress = Math.round((dailyPageProgress + dailyReviewProgress) / 2);
+  const completedDailyGoals = Number(dailyGoal.targetPages > 0 && dailyGoal.pagesCompleted >= dailyGoal.targetPages)
+    + Number(dailyGoal.targetMaterials > 0 && dailyGoal.materialsReviewedIds.length >= dailyGoal.targetMaterials);
+  const activeFilterCount = [
+    selectedSubject !== 'all',
+    selectedStatus !== 'all',
+    selectedMediaType !== 'all',
+    filterInactiveOnly,
+  ].filter(Boolean).length;
+  const hasActiveLibraryFilters = Boolean(searchQuery.trim()) || activeFilterCount > 0;
+  const activeSecondaryFilterCount = [
+    selectedMediaType !== 'all',
+    filterInactiveOnly,
+  ].filter(Boolean).length;
 
   // Filtered and Sorted Materials
+  const searchTerms = searchQuery.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const filteredMaterials = materials
     .filter((m) => {
       // Inactivity filter toggle
@@ -1266,6 +1294,11 @@ export default function App() {
     }
   };
 
+  const handleOpenStudyData = () => {
+    setMaterialToShare(null);
+    setIsShareModalOpen(true);
+  };
+
   if (!dataLoaded) {
     return (
       <>
@@ -1304,19 +1337,26 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-['Plus_Jakarta_Sans',sans-serif] selection:bg-indigo-600 selection:text-white">
+      <a
+        href="#main-content"
+        className="sr-only fixed left-3 top-3 z-[100] rounded-xl bg-amber-300 px-4 py-3 font-bold text-slate-950 focus:not-sr-only"
+      >
+        Skip to main content
+      </a>
       
       {/* Top Navigation */}
       <Navbar
         isNavigationHidden={areNavigationBarsHidden}
         onRevealNavigation={() => {
           setAreNavigationBarsHidden(false);
-          setIsMobileDockVisible(false);
+          setIsMobileDockVisible(true);
         }}
         materials={materials}
         currentTab={currentTab}
         onSelectTab={(tab) => {
           setCurrentTab(tab);
           setSelectedMaterialDetail(null);
+          if (tab === 'today') window.scrollTo({ top: 0, behavior: 'smooth' });
           if (tab === 'flashcards') {
             setFlashcardTarget(null);
             setIsFlashcardModalOpen(true);
@@ -1327,10 +1367,7 @@ export default function App() {
           setIsAddModalOpen(true);
         }}
         onOpenTimerModal={() => setIsTimerModalOpen(true)}
-        onOpenExportModal={() => {
-          setMaterialToShare(null);
-          setIsShareModalOpen(true);
-        }}
+        onOpenExportModal={handleOpenStudyData}
         timerActive={timerActive}
         timerSecondsRemaining={timerSecondsRemaining}
         studentProfile={studentProfile}
@@ -1355,7 +1392,7 @@ export default function App() {
       />
 
       {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 fb-main">
+      <main id="main-content" tabIndex={-1} className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 fb-main">
         
         {/* VIEW 1: Reading Material Detail Reader View */}
         {selectedMaterialDetail ? (
@@ -1383,19 +1420,52 @@ export default function App() {
             />
           </Suspense>
         ) : currentTab === 'home' ? (
-          <div className="space-y-6">
+          <div className="space-y-5">
             <section className="fb-home-hero rounded-3xl border border-amber-300/25 bg-gradient-to-br from-[#111619] via-[#1B242A] to-[#080A0B] p-6 shadow-xl shadow-black/20 sm:p-8">
-              <p className="text-xs font-bold uppercase tracking-wider text-amber-300">Your study space</p>
-              <h1 className="mt-2 text-2xl font-black tracking-tight text-white sm:text-3xl">
-                {studentProfile?.firstName ? `Welcome, ${studentProfile.firstName}` : 'What would you like to study today?'}
-              </h1>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
-                Choose one small step. Your materials and study tools are ready when you are.
-              </p>
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-amber-300">Your study space</p>
+                  <h1 className="mt-2 text-2xl font-black tracking-tight text-white sm:text-3xl">
+                    {studentProfile?.firstName ? `Welcome, ${studentProfile.firstName}` : 'What would you like to study today?'}
+                  </h1>
+                  <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
+                    {currentStudyMaterial
+                      ? `${currentStudyMaterial.title} · ${currentStudyMaterial.pagesRead} of ${currentStudyMaterial.totalPages} pages read`
+                      : 'Choose one small step. Your materials and study tools are ready when you are.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleOpenStudyData}
+                  className={`inline-flex min-h-9 shrink-0 items-center gap-2 self-start rounded-full border px-3 py-1.5 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200 ${
+                    cloudSyncError
+                      ? 'border-rose-300/50 bg-rose-400/10 text-rose-100'
+                      : !session?.user || isLocalDemoUser
+                        ? 'border-amber-300/30 bg-amber-300/10 text-amber-100'
+                        : cloudReady
+                          ? 'border-emerald-300/30 bg-emerald-300/10 text-emerald-100'
+                          : 'border-white/20 bg-white/10 text-slate-200'
+                  }`}
+                  aria-label="Open study data and backup"
+                >
+                  {cloudSyncError
+                    ? <AlertTriangle size={14} />
+                    : cloudReady && !isLocalDemoUser
+                      ? <CheckCircle2 size={14} />
+                      : <BookOpen size={14} />}
+                  {cloudSyncError
+                    ? 'Sync issue'
+                    : !session?.user || isLocalDemoUser
+                      ? 'Saved on this device'
+                      : cloudReady
+                        ? 'Cloud synced'
+                        : 'Connecting'}
+                </button>
+              </div>
               <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                 {currentStudyMaterial ? (
                   <button type="button" onClick={() => setSelectedMaterialDetail(currentStudyMaterial)} className="col-span-2 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-amber-300 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 sm:col-span-1 sm:w-auto">
-                    <BookOpen size={17} /> Continue studying
+                    <BookOpen size={17} /> {currentStudyMaterial.status === 'reading' ? 'Continue studying' : 'Start studying'}
                   </button>
                 ) : (
                   <button type="button" onClick={() => { setEditingMaterial(null); setIsAddModalOpen(true); }} className="col-span-2 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-amber-300 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 sm:col-span-1 sm:w-auto">
@@ -1411,70 +1481,76 @@ export default function App() {
               </div>
             </section>
 
-            {materials.length === 0 && (
-              <section className="rounded-3xl border border-dashed border-slate-300 bg-slate-50 p-5 shadow-sm sm:p-6">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500">Quick start</p>
-                    <h2 className="mt-2 text-xl font-black text-slate-900">Add your first study material</h2>
-                    <p className="mt-1 text-sm leading-6 text-slate-600">
-                      Keep it simple: add one topic, one subject, and start learning with a timer or a quick review.
-                    </p>
+            {(cloudSyncError || (session?.user && !isLocalDemoUser && legacyDataAvailable && !legacyImportUsed) || (inactivityAlerts.length > 0 && !isHomeReviewReminderDismissed)) && (
+              <section aria-label="Needs attention" className="space-y-2">
+                {session?.user && cloudSyncError && (
+                  <div role="alert" className="flex flex-col gap-3 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-rose-900 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-start gap-3">
+                      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" />
+                      <div>
+                        <p className="text-sm font-bold">Cloud sync needs attention</p>
+                        <p className="mt-1 text-xs leading-5">{cloudSyncError} Your study data remains available on this device.</p>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleRetryCloudSync()}
+                        disabled={isRetryingSync}
+                        aria-busy={isRetryingSync}
+                        className="inline-flex min-h-10 items-center justify-center rounded-xl bg-rose-700 px-3 py-2 text-xs font-bold text-white disabled:cursor-wait disabled:opacity-70"
+                      >
+                        {isRetryingSync ? 'Syncing…' : 'Retry sync'}
+                      </button>
+                      <button type="button" onClick={handleOpenStudyData} className="min-h-10 rounded-xl border border-rose-300 bg-white px-3 py-2 text-xs font-bold text-rose-900">
+                        Study data
+                      </button>
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => { setEditingMaterial(null); setIsAddModalOpen(true); }}
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-600 focus-visible:ring-offset-2"
-                  >
-                    <Plus size={17} /> Add material
-                  </button>
-                </div>
-              </section>
-            )}
-
-            {session?.user && (
-              <div className={`fb-sync-status rounded-2xl border p-4 text-sm ${cloudSyncError ? 'is-error border-red-200 bg-red-50 text-red-900' : isLocalDemoUser ? 'is-local border-amber-200 bg-amber-50 text-amber-950' : 'is-ready border-emerald-200 bg-emerald-50 text-emerald-900'}`}>
-                <p className="flex items-center gap-2 font-bold">
-                  {cloudSyncError
-                    ? <AlertTriangle className="h-4 w-4 shrink-0" />
-                    : cloudReady || isLocalDemoUser
-                      ? <CheckCircle2 className="h-4 w-4 shrink-0" />
-                      : <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-current/25 border-t-current" aria-hidden="true" />}
-                  {cloudSyncError
-                    ? 'Cloud sync needs attention'
-                    : isLocalDemoUser
-                      ? 'Your local library is ready'
-                      : cloudReady
-                        ? 'Your library is up to date'
-                        : 'Connecting to your cloud library…'}
-                </p>
-                <p className="mt-1 text-xs">
-                  {cloudSyncError || (isLocalDemoUser
-                    ? 'This library is saved on this device. Sign in to sync materials and study tips across devices.'
-                    : 'Materials and study tips sync for this account. Attachments and voice recordings stay on this device.')}
-                </p>
-                {cloudSyncError && (
-                  <button
-                    type="button"
-                    onClick={() => void handleRetryCloudSync()}
-                    disabled={isRetryingSync}
-                    aria-busy={isRetryingSync}
-                    className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-lg border border-current px-3 py-1.5 text-xs font-bold disabled:cursor-wait disabled:opacity-70"
-                  >
-                    {isRetryingSync && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current/30 border-t-current" aria-hidden="true" />}
-                    {isRetryingSync ? 'Syncing your library…' : 'Try syncing again'}
-                  </button>
                 )}
-              </div>
-            )}
-            {session?.user && legacyDataAvailable && !legacyImportUsed && (
-              <div className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-950 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="text-sm font-bold">Import this device’s existing library?</p>
-                  <p className="mt-1 text-xs">Your signed-in library is separate. Importing keeps the original local library.</p>
-                </div>
-                <button type="button" onClick={() => void handleImportLegacyDeviceData()} className="shrink-0 rounded-xl bg-amber-300 px-3 py-2 text-xs font-bold text-slate-950">Review and import</button>
-              </div>
+
+                {session?.user && !isLocalDemoUser && legacyDataAvailable && !legacyImportUsed && (
+                  <div role="status" className="flex flex-col gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-900 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="text-sm font-bold">An existing library on this device hasn’t been imported</p>
+                      <p className="mt-1 text-xs">Your original local library stays untouched. Review the import from Study Data &amp; Backup.</p>
+                    </div>
+                    <button type="button" onClick={handleOpenStudyData} className="min-h-10 shrink-0 rounded-xl bg-amber-300 px-3 py-2 text-xs font-bold text-slate-950">
+                      Review import
+                    </button>
+                  </div>
+                )}
+
+                {inactivityAlerts.length > 0 && !isHomeReviewReminderDismissed && (
+                  <div role="status" className="flex flex-col gap-3 rounded-2xl border border-orange-300 bg-orange-50 p-4 text-orange-900 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-start gap-3">
+                      <BellRing className="mt-0.5 h-5 w-5 shrink-0 text-orange-700" />
+                      <div>
+                        <p className="text-sm font-bold">{inactivityAlerts.length} {inactivityAlerts.length === 1 ? 'material needs' : 'materials need'} your review</p>
+                        <p className="mt-1 text-xs">Full review actions and reminder settings are in Notifications.</p>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => { setFilterInactiveOnly(true); setCurrentTab('materials'); }}
+                        className="min-h-10 rounded-xl border border-orange-300 bg-white px-3 py-2 text-xs font-bold text-orange-900"
+                      >
+                        Review materials
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsHomeReviewReminderDismissed(true)}
+                        aria-label="Dismiss Home reminder for this session"
+                        title="Dismiss on Home for this session"
+                        className="flex h-10 w-10 items-center justify-center rounded-xl border border-orange-300 bg-white text-orange-900"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </section>
             )}
 
             <section className="fb-overview-grid" aria-label="Study progress">
@@ -1496,101 +1572,195 @@ export default function App() {
               </div>
             </section>
 
+            <section aria-labelledby="home-today-summary" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-xs font-bold uppercase tracking-wider text-amber-800">Daily focus</p>
+                    <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900">
+                      {dailyGoal.streakDays > 0 ? `${dailyGoal.streakDays} day streak` : 'Start a streak'}
+                    </span>
+                  </div>
+                  <h2 id="home-today-summary" className="mt-1 text-base font-extrabold text-slate-900">Today's progress</h2>
+                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-slate-600">
+                    <span>{dailyGoal.pagesCompleted} / {dailyGoal.targetPages} pages</span>
+                    <span>{dailyGoal.materialsReviewedIds.length} / {dailyGoal.targetMaterials} reviews</span>
+                    <span>{completedDailyGoals} of 2 goals complete</span>
+                  </div>
+                  <div
+                    className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200"
+                    role="progressbar"
+                    aria-label="Today's study goals progress"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={dailyProgress}
+                  >
+                    <div className="h-full rounded-full bg-amber-400 transition-[width]" style={{ width: `${dailyProgress}%` }} />
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleOpenToday}
+                  className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
+                >
+                  <Target className="h-4 w-4" />
+                  View today
+                </button>
+              </div>
+            </section>
+
+            <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(18rem,.75fr)]">
+              <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-amber-800">{currentStudyMaterial ? 'Keep the momentum' : 'Quick start'}</p>
+                    <h2 className="mt-1 text-base font-extrabold text-slate-900">{currentStudyMaterial ? 'Pick up where you left off' : 'Start your study library'}</h2>
+                  </div>
+                </div>
+                {currentStudyMaterial ? (
+                  <div className="mt-4 rounded-xl bg-slate-50 p-4">
+                    <p className="text-xs font-bold uppercase tracking-wide text-slate-500">{currentStudyMaterial.subject}</p>
+                    <h3 className="mt-1 truncate text-sm font-extrabold text-slate-900">{currentStudyMaterial.title}</h3>
+                    <p className="mt-1 text-xs text-slate-600">
+                      {currentStudyMaterial.pagesRead} of {currentStudyMaterial.totalPages} pages
+                      {currentStudyMaterial.totalPages > 0 && ` · ${Math.round((currentStudyMaterial.pagesRead / currentStudyMaterial.totalPages) * 100)}% complete`}
+                    </p>
+                    {currentStudyMaterial.totalPages > 0 && (
+                      <div
+                        role="progressbar"
+                        aria-label={`${currentStudyMaterial.title} reading progress`}
+                        aria-valuemin={0}
+                        aria-valuemax={currentStudyMaterial.totalPages}
+                        aria-valuenow={currentStudyMaterial.pagesRead}
+                        className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200"
+                      >
+                        <div className="h-full rounded-full bg-amber-400" style={{ width: `${Math.min(100, (currentStudyMaterial.pagesRead / currentStudyMaterial.totalPages) * 100)}%` }} />
+                      </div>
+                    )}
+                    <button type="button" onClick={() => setSelectedMaterialDetail(currentStudyMaterial)} className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-700">
+                      <BookOpen className="h-4 w-4" /> {currentStudyMaterial.status === 'reading' ? 'Continue studying' : 'Open material'}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mt-4 flex flex-col gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="text-sm font-bold text-slate-900">Add your first study material</p>
+                      <p className="mt-1 text-xs leading-5 text-slate-600">Start with one topic, then build your study routine from there.</p>
+                    </div>
+                    <button type="button" onClick={() => { setEditingMaterial(null); setIsAddModalOpen(true); }} className="min-h-10 shrink-0 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-700">
+                      <Plus className="mr-1 inline h-4 w-4" /> Add material
+                    </button>
+                  </div>
+                )}
+              </section>
+
+              <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-amber-800">Study plan</p>
+                    <h2 className="mt-1 text-base font-extrabold text-slate-900">Coming up</h2>
+                  </div>
+                  <CalendarDays className="h-5 w-5 text-amber-700" />
+                </div>
+                {upcomingStudyEvents[0] ? (
+                  <div className="mt-4 flex gap-3 rounded-xl bg-slate-50 p-4">
+                    <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-amber-100 text-amber-900">
+                      <span className="text-[9px] font-extrabold uppercase">{new Date(`${upcomingStudyEvents[0].date}T00:00:00`).toLocaleDateString(undefined, { month: 'short' })}</span>
+                      <span className="text-lg font-black leading-5">{new Date(`${upcomingStudyEvents[0].date}T00:00:00`).getDate()}</span>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-slate-900">{upcomingStudyEvents[0].title}</p>
+                      <p className="mt-1 text-xs text-slate-600">{upcomingStudyEvents[0].subject}{upcomingStudyEvents[0].startTime ? ` · ${upcomingStudyEvents[0].startTime}` : ''}</p>
+                      <p className="mt-1 text-[11px] font-semibold capitalize text-slate-500">{upcomingStudyEvents[0].type.replace('_', ' ')}</p>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-600">No upcoming study dates. Add an exam, deadline, or study session when you need one.</p>
+                )}
+                {upcomingStudyEvents.length > 1 && (
+                  <p className="mt-2 text-xs text-slate-500">Plus {upcomingStudyEvents.length - 1} more upcoming {upcomingStudyEvents.length === 2 ? 'event' : 'events'}.</p>
+                )}
+                <button type="button" onClick={() => setIsCalendarOpen(true)} className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
+                  <CalendarDays className="h-4 w-4" /> Open study plan
+                </button>
+              </section>
+            </div>
+
+            {userGamification && (
+              <section aria-label="Study rhythm summary" className="rounded-2xl border border-amber-200 bg-gradient-to-br from-slate-900 to-slate-800 p-5 text-white shadow-sm">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-300/10 text-amber-300"><Flame className="h-5 w-5" /></span>
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-amber-200">Your study rhythm</p>
+                    <h2 className="mt-1 text-lg font-extrabold">{userGamification.currentStreakDays} day{userGamification.currentStreakDays === 1 ? '' : 's'} in a row</h2>
+                  </div>
+                </div>
+                <div className="mt-4 flex items-center justify-between gap-3">
+                  <p className="text-sm text-slate-300">Level {userGamification.level} <span className="text-slate-500">·</span> {userGamification.xp} XP</p>
+                  <button type="button" onClick={() => setCurrentTab('roadmap')} className="min-h-10 shrink-0 rounded-xl border border-white/20 px-3 py-2 text-xs font-bold text-white hover:bg-white/10">
+                    View progress
+                  </button>
+                </div>
+              </section>
+            )}
+          </div>
+        ) : currentTab === 'today' ? (
+          <div className="space-y-5">
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <p className="text-xs font-bold uppercase tracking-wider text-amber-800">Your daily plan</p>
+              <h1 className="mt-1 text-2xl font-black text-slate-900">Today</h1>
+              <p className="mt-1 text-sm text-slate-600">Track your reading, review targets, and study streak in one place.</p>
+            </section>
             <DailyStudyGoalTracker
               goal={dailyGoal}
               materials={materials}
               onUpdateGoal={handleUpdateDailyGoal}
               onOpenMaterial={(material) => setSelectedMaterialDetail(material)}
             />
-
-            {inactivityAlerts.length > 0 && (
-              <DashboardAlertBanner
-                alerts={inactivityAlerts}
-                thresholdDays={alertThresholdDays}
-                onSetThresholdDays={handleSetThresholdDays}
-                onOpenMaterial={(material) => setSelectedMaterialDetail(material)}
-                onUpdateStatus={(id, newStatus) => {
-                  const currentMaterial = materials.find((material) => material.id === id);
-                  handleUpdateProgress(id, currentMaterial ? currentMaterial.pagesRead : 0, newStatus);
-                }}
-                onRefreshActivity={handleRefreshActivity}
-                onStartTimer={handleStartTimerForMaterial}
-                onFilterInactiveOnly={() => { setFilterInactiveOnly(true); setCurrentTab('materials'); }}
-                isFilteredByInactive={filterInactiveOnly}
-              />
-            )}
-
-            <div className="grid gap-5 lg:grid-cols-2">
-              <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-base font-extrabold text-slate-900">Coming up</h2>
-                    <p className="mt-1 text-xs text-slate-500">Your next exams, deadlines, and study sessions.</p>
-                  </div>
-                  <button type="button" onClick={() => setIsCalendarOpen(true)} className="min-h-10 rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
-                    <CalendarDays className="mr-1 inline h-4 w-4" /> Study plan
-                  </button>
-                </div>
-                {upcomingStudyEvents.length > 0 ? (
-                  <ul className="mt-4 space-y-2">
-                    {upcomingStudyEvents.map((event) => (
-                      <li key={event.id} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2.5">
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-bold text-slate-800">{event.title}</p>
-                          <p className="text-xs text-slate-500">{event.subject} · {event.date}{event.startTime ? ` · ${event.startTime}` : ''}</p>
-                        </div>
-                        <span className="shrink-0 text-xs font-semibold capitalize text-slate-600">{event.type.replace('_', ' ')}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No upcoming study events. Add an exam, deadline, or study session when you need one.</p>
-                )}
-              </section>
-
-              {userGamification && (
-                <section aria-label="Study achievements">
-                  <GamificationDisplay gamification={userGamification} />
-                </section>
-              )}
-            </div>
           </div>
         ) : currentTab === 'roadmap' ? (
           /* VIEW 2: Visual Study Roadmap Progression Tracks */
-          <Suspense fallback={loadingFallback}>
-            <StudyRoadmap
-              materials={materials}
-              onOpenMaterial={(m) => setSelectedMaterialDetail(m)}
-              onUpdateStatus={(id, newStatus) => {
-                const currentMat = materials.find((m) => m.id === id);
-                handleUpdateProgress(id, currentMat ? currentMat.pagesRead : 0, newStatus);
-              }}
-              onStartTimer={(m) => handleStartTimerForMaterial(m)}
-              onOpenAddModalWithSubject={(subject) => {
-                setEditingMaterial({
-                  id: '',
-                  title: '',
-                  subject: subject,
-                  author: '',
-                  description: '',
-                  status: 'to_read',
-                  priority: 'medium',
-                  rating: 5,
-                  totalPages: 10,
-                  pagesRead: 0,
-                  tags: [subject],
-                  keyTakeaways: [],
-                  photos: [],
-                  videoLinks: [],
-                  shortVideos: [],
-                  documents: [],
-                  createdAt: new Date().toISOString(),
-                  updatedAt: new Date().toISOString(),
-                });
-                setIsAddModalOpen(true);
-              }}
-            />
-          </Suspense>
+          <div className="space-y-5">
+            {userGamification && (
+              <section aria-label="Study achievements">
+                <GamificationDisplay gamification={userGamification} />
+              </section>
+            )}
+            <Suspense fallback={loadingFallback}>
+              <StudyRoadmap
+                materials={materials}
+                onOpenMaterial={(m) => setSelectedMaterialDetail(m)}
+                onUpdateStatus={(id, newStatus) => {
+                  const currentMat = materials.find((m) => m.id === id);
+                  handleUpdateProgress(id, currentMat ? currentMat.pagesRead : 0, newStatus);
+                }}
+                onStartTimer={(m) => handleStartTimerForMaterial(m)}
+                onOpenAddModalWithSubject={(subject) => {
+                  setEditingMaterial({
+                    id: '',
+                    title: '',
+                    subject: subject,
+                    author: '',
+                    description: '',
+                    status: 'to_read',
+                    priority: 'medium',
+                    rating: 5,
+                    totalPages: 10,
+                    pagesRead: 0,
+                    tags: [subject],
+                    keyTakeaways: [],
+                    photos: [],
+                    videoLinks: [],
+                    shortVideos: [],
+                    documents: [],
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString(),
+                  });
+                  setIsAddModalOpen(true);
+                }}
+              />
+            </Suspense>
+          </div>
         ) : currentTab === 'about' ? (
           /* VIEW 3: About Section & Creator Info */
           <Suspense fallback={loadingFallback}><AboutSection /></Suspense>
@@ -1896,13 +2066,9 @@ export default function App() {
           </button>
           <button
             type="button"
-            onClick={() => {
-              setSelectedMaterialDetail(null);
-              setCurrentTab('home');
-              window.setTimeout(() => {
-                document.getElementById('daily-study-goals')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              }, 0);
-            }}
+            onClick={handleOpenToday}
+            className={currentTab === 'today' ? 'is-active' : ''}
+            aria-current={currentTab === 'today' ? 'page' : undefined}
             aria-label="Today's study goals"
           >
             <Target size={19} /><span>Today</span>

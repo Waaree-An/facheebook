@@ -166,7 +166,7 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({
   return (
     <div
       onClick={() => onOpenDetail(material)}
-      className={`group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg ${
+      className={`group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg sm:p-5 ${
         isInactiveAlert
           ? 'border-amber-400 ring-1 ring-amber-200'
           : 'border-slate-300 hover:border-blue-400'
