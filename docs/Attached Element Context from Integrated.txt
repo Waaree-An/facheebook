@@ -1,0 +1,97 @@
+Attached Element Context from Integrated Browser
+
+Element: p.text-xs.text-slate-600.leading-relaxed.mb-3.5
+
+URL: http://localhost:4002/
+
+HTML Path: div#root > div.min-h-screen.bg-slate-50.text-slate-900.flex.flex-col.font-['Plus_Jakarta_Sans',sans-serif].selection:bg-indigo-600.selection:text-white > main.flex-1.max-w-7xl.w-full.mx-auto.px-4.sm:px-6.py-6.fb-main > div.space-y-6 > div.grid.grid-cols-1.md:grid-cols-2.gap-4 > div.bg-white.p-5.rounded-3xl.border.border-slate-200/90.shadow-xs.hover:shadow-md.hover:border-indigo-200.transition-all.flex.flex-col.justify-between > div > p.text-xs.text-slate-600.leading-relaxed.mb-3.5
+
+Outer HTML:
+```html
+<p class="text-xs text-slate-600 leading-relaxed mb-3.5">After reading a single paragraph of dense material, close your book and immediately summarize the core concept aloud in your own words. If you stumble, re-read that specific section before moving on. This forces your brain to retrieve information instantly rather than passively scanning the text.</p>
+```
+
+Dimensions:
+- top: 183px
+- left: 33px
+- width: 346px
+- height: 112px
+
+CSS:
+```css
+*, :after, :before, ::backdrop { box-sizing:border-box;border:0 solid;margin:0;padding:0 }
+.mb-3\.5 { margin-bottom:calc(var(--spacing) * 3.5) }
+.text-xs { font-size:var(--text-xs);line-height:var(--tw-leading,var(--text-xs--line-height)) }
+.leading-relaxed { --tw-leading:var(--leading-relaxed);line-height:var(--leading-relaxed) }
+.text-slate-600 { color:var(--color-slate-600) }
+.text-slate-700, .text-slate-600 { color:#d6d3d1!important }
+
+/* Pseudo-elements */
+.selection\:bg-amber-400 ::selection { background-color:var(--color-amber-400) }
+.selection\:bg-indigo-600 ::selection { background-color:var(--color-indigo-600) }
+.selection\:text-slate-950 ::selection { color:var(--color-slate-950) }
+.selection\:text-white ::selection { color:var(--color-white) }
+::-webkit-scrollbar { width:7px;height:7px }
+::-webkit-scrollbar-thumb { background:#252f35;border-radius:999px }
+::-webkit-scrollbar-thumb:hover { background:var(--fb-gold-deep) }
+::-webkit-scrollbar-track { background:var(--fb-charcoal) }
+
+/* Inherited */
+.font-\[\'Plus_Jakarta_Sans\'\,sans-serif\] { font-family:Plus Jakarta Sans,sans-serif }
+.text-slate-900 { color:var(--color-slate-900) }
+.text-slate-900, .text-slate-800 { color:var(--fb-text)!important }
+#root { overflow-wrap:anywhere }
+.text-slate-100 { color:var(--color-slate-100) }
+body { color:var(--fb-text) }
+body { font-size:14px }
+html, :host { tab-size:4; line-height:1.5; font-family:var(--default-font-family,-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"); font-feature-settings:var(--default-font-feature-settings,normal) }
+
+/* Resolved values */
+margin: 0px 0px 14px;
+padding: 0px;
+border-radius: 0px;
+border: 0px solid rgb(214, 211, 209);
+background-attachment: scroll;
+background-clip: border-box;
+background-color: rgba(0, 0, 0, 0);
+background-image: none;
+background-origin: padding-box;
+background-position-x: 0%;
+background-position-y: 0%;
+background-repeat: repeat;
+background-size: auto;
+box-sizing: border-box;
+color: rgb(214, 211, 209);
+display: block;
+font-family: "Plus Jakarta Sans", sans-serif;
+font-feature-settings: normal;
+font-size: 12px;
+height: 97.5px;
+line-height: 19.5px;
+margin-block-end: 14px /*UA*/;
+margin-block-start: 0px /*UA*/;
+margin-inline-end: 0px /*UA*/;
+margin-inline-start: 0px /*UA*/;
+overflow-wrap: anywhere;
+tab-size: 4;
+unicode-bidi: isolate /*UA*/;
+width: 346px;
+
+/* CSS variables */
+--color-amber-400: oklch(82.8% .189 84.429);
+--color-slate-900: oklch(20.8% .042 265.755);
+--color-white: #fff;
+--default-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+--text-xs--line-height: calc(1 / .75);
+--color-indigo-600: oklch(51.1% .262 276.966);
+--fb-charcoal: #080a0b;
+--leading-relaxed: 1.625;
+--color-slate-600: oklch(44.6% .043 257.281);
+--spacing: .25rem;
+--fb-text: #f5f5f4;
+--color-slate-950: oklch(12.9% .042 264.695);
+--color-slate-100: oklch(96.8% .007 247.896);
+--tw-leading: 1.625;
+--text-xs: .75rem;
+--fb-gold-deep: #b8860b;
+```
