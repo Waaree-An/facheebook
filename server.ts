@@ -1,8 +1,9 @@
-import express from "express";
+import express, { type Response } from "express";
 import path from "path";
 import { readFile } from "node:fs/promises";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
+import { rateLimit } from "express-rate-limit";
 import dotenv from "dotenv";
 
 // Load env files before any endpoint reads process.env.
@@ -50,8 +51,7 @@ const AI_SOURCE_FALLBACK = "fallback";
 const AI_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS) || 120000;
 
 // Per-attempt ceiling. The model chain can contain several candidates, so a
-// single hung call must not consume the whole request budget. The SDK accepts
-// an AbortSignal, which also releases the underlying socket.
+// single hung call must not consume the whole request budget.
 const AI_ATTEMPT_TIMEOUT_MS = Number(process.env.AI_ATTEMPT_TIMEOUT_MS) || 20000;
 
 // Gemini intermittently answers 503 UNAVAILABLE ("high demand") even for a valid key.
@@ -82,7 +82,22 @@ function isTransientAiError(err: unknown): boolean {
   return /\b(500|502|503|504)\b/.test(message) || /UNAVAILABLE|high demand|overloaded|503/i.test(message);
 }
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number, signal: AbortSignal) => new Promise<void>((resolve, reject) => {
+  if (signal.aborted) {
+    reject(signal.reason);
+    return;
+  }
+  const timer = setTimeout(() => {
+    signal.removeEventListener("abort", onAbort);
+    resolve();
+  }, ms);
+  const onAbort = () => {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", onAbort);
+    reject(signal.reason);
+  };
+  signal.addEventListener("abort", onAbort, { once: true });
+});
 
 /**
  * Runs a Gemini generateContent call against the configured model chain.
@@ -101,6 +116,7 @@ async function generateWithRetry(
   ai: GoogleGenAI,
   label: string,
   contents: string,
+  signal: AbortSignal,
 ): Promise<{ text: string; model: string }> {
   let lastError: unknown;
 
@@ -109,14 +125,19 @@ async function generateWithRetry(
 
     for (let attempt = 1; attempt <= AI_MAX_ATTEMPTS; attempt++) {
       try {
+        if (signal.aborted) {
+          throw signal.reason instanceof Error ? signal.reason : new Error("AI request was cancelled.");
+        }
         const response = await ai.models.generateContent({
           model,
           contents,
           config: {
             responseMimeType: "application/json",
+            maxOutputTokens: 4_096,
             // Bound every individual call so one unresponsive model cannot consume
             // the entire request budget that the whole model chain has to share.
             httpOptions: { timeout: AI_ATTEMPT_TIMEOUT_MS },
+            abortSignal: signal,
           },
         });
         const text = response.text;
@@ -128,6 +149,9 @@ async function generateWithRetry(
         }
         return { text, model };
       } catch (err) {
+        if (signal.aborted) {
+          throw signal.reason instanceof Error ? signal.reason : new Error("AI request was cancelled.");
+        }
         lastError = err;
         const canRetry = attempt < AI_MAX_ATTEMPTS && isTransientAiError(err);
         if (!canRetry) {
@@ -147,7 +171,7 @@ async function generateWithRetry(
           `${label}: transient AI failure on ${model} (attempt ${attempt}/${AI_MAX_ATTEMPTS}), retrying in ${delay}ms:`,
           (err as Error)?.message ?? err,
         );
-        await sleep(delay);
+        await sleep(delay, signal);
       }
     }
   }
@@ -160,6 +184,7 @@ async function generateWithRetry(
 }
 
 const app = express();
+if (process.env.NODE_ENV === "production") app.set("trust proxy", 1);
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_SITE_URL = (() => {
   const configuredUrl = process.env.PUBLIC_SITE_URL?.trim();
@@ -185,8 +210,6 @@ const API_ALLOWED_ORIGINS = new Set([
   ...(PUBLIC_SITE_URL ? [PUBLIC_SITE_URL] : []),
 ]);
 
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ limit: '50mb', extended: true }));
 app.use("/api", (req, res, next) => {
   const origin = req.get("Origin");
   if (!origin) return next();
@@ -206,6 +229,25 @@ app.use("/api", (req, res, next) => {
   next();
 });
 
+const aiApiLimiter = rateLimit({
+  // Process-local store is suitable for the current single-instance Render service.
+  // Use a shared store if the service is scaled to multiple instances.
+  windowMs: 60_000,
+  limit: 10,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  handler: (_req, res) => {
+    res.status(429).json({ error: "Too many AI requests. Please wait a minute and try again." });
+  },
+});
+
+app.use(
+  ["/api/study-summary", "/api/ai-study-tip", "/api/ai-generate-quiz"],
+  (req, res, next) => req.method === "POST" ? aiApiLimiter(req, res, next) : next(),
+);
+app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({ limit: "100kb", extended: true, parameterLimit: 100 }));
+
 // Lazy-initialized Google GenAI client
 let genAiClient: GoogleGenAI | null = null;
 function getGenAi(): GoogleGenAI | null {
@@ -213,6 +255,177 @@ function getGenAi(): GoogleGenAI | null {
     genAiClient = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
   }
   return genAiClient;
+}
+
+type JsonRecord = Record<string, unknown>;
+
+function isJsonRecord(value: unknown): value is JsonRecord {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function readTextField(body: JsonRecord, key: string, maxLength: number, required = false): string | null {
+  const value = body[key];
+  if ((value === undefined || value === null) && !required) return "";
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  if ((required && !text) || text.length > maxLength) return null;
+  return text;
+}
+
+function readTextArrayField(body: JsonRecord, key: string, maxItems: number, maxItemLength: number): string[] | null {
+  const value = body[key];
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || value.length > maxItems) return null;
+  if (!value.every((item) => typeof item === "string" && item.trim().length <= maxItemLength)) return null;
+  return value.map((item: string) => item.trim()).filter(Boolean);
+}
+
+function boundedText(value: unknown, maxLength: number): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  return text && text.length <= maxLength ? text : null;
+}
+
+function normalizeStudySummary(value: unknown) {
+  if (!isJsonRecord(value)) return null;
+  const summary = boundedText(value.summary, 4_000);
+  const studyTip = boundedText(value.studyTip, 2_000);
+  if (!summary || !studyTip || !Array.isArray(value.keyTakeaways) || !Array.isArray(value.flashcards)) return null;
+  if (value.keyTakeaways.length < 1 || value.keyTakeaways.length > 8 || value.flashcards.length < 1 || value.flashcards.length > 10) return null;
+
+  const keyTakeaways = value.keyTakeaways.map((item) => boundedText(item, 1_000));
+  const flashcards = value.flashcards.map((item) => {
+    if (!isJsonRecord(item)) return null;
+    const front = boundedText(item.front, 1_000);
+    const back = boundedText(item.back, 2_000);
+    return front && back ? { front, back } : null;
+  });
+  if (keyTakeaways.some((item) => !item) || flashcards.some((item) => !item)) return null;
+  return { summary, keyTakeaways, flashcards, studyTip };
+}
+
+function normalizeStudyTip(value: unknown) {
+  if (!isJsonRecord(value)) return null;
+  const title = boundedText(value.title, 160);
+  const content = boundedText(value.content, 3_000);
+  if (!title || !content || !Array.isArray(value.tags) || value.tags.length > 10) return null;
+  const tags = value.tags.map((tag) => boundedText(tag, 40));
+  if (tags.some((tag) => !tag)) return null;
+  return { title, content, tags };
+}
+
+function normalizeQuiz(value: unknown) {
+  if (!isJsonRecord(value) || !Array.isArray(value.questions) || value.questions.length < 1 || value.questions.length > 10) return null;
+  const questions = [];
+  for (const item of value.questions) {
+    if (!isJsonRecord(item)) return null;
+    const type = item.type;
+    const question = boundedText(item.question, 1_000);
+    const correctAnswer = typeof item.correctAnswer === "string" || typeof item.correctAnswer === "number"
+      ? String(item.correctAnswer).trim()
+      : "";
+    const explanation = item.explanation === undefined ? "" : boundedText(item.explanation, 2_000);
+    const difficulty = item.difficulty;
+    const points = item.points;
+    if (!question || !correctAnswer || explanation === null
+      || !["multiple_choice", "true_false", "short_answer"].includes(String(type))
+      || !["easy", "medium", "hard"].includes(String(difficulty))
+      || typeof points !== "number" || !Number.isFinite(points) || points < 1 || points > 30) return null;
+
+    let options: string[] | undefined;
+    if (type === "multiple_choice") {
+      if (!Array.isArray(item.options) || item.options.length < 2 || item.options.length > 6) return null;
+      options = item.options.map((option) => boundedText(option, 500) ?? "");
+      if (options.some((option) => !option)) return null;
+      const answerIndex = /^\d+$/.test(correctAnswer)
+        ? Number(correctAnswer)
+        : options.findIndex((option) => option.toLowerCase() === correctAnswer.toLowerCase());
+      if (answerIndex < 0 || answerIndex >= options.length) return null;
+    } else if (type === "true_false" && !["true", "false", "0", "1", "a", "b"].includes(correctAnswer.toLowerCase())) {
+      return null;
+    }
+
+    questions.push({
+      type: type as "multiple_choice" | "true_false" | "short_answer",
+      question,
+      options,
+      correctAnswer,
+      explanation,
+      difficulty: difficulty as "easy" | "medium" | "hard",
+      points,
+    });
+  }
+  return { questions };
+}
+
+async function runAiRequest<T>(res: Response, operation: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(new Error("AI generation timed out.")), AI_TIMEOUT_MS);
+  const abortOnDisconnect = () => {
+    if (!res.writableEnded) controller.abort(new Error("Client disconnected."));
+  };
+  res.once("close", abortOnDisconnect);
+  try {
+    return await operation(controller.signal);
+  } finally {
+    clearTimeout(timeout);
+    res.off("close", abortOnDisconnect);
+  }
+}
+
+function makeStudySummaryFallback(title: string, subject: string, notes: string) {
+  return {
+    summary: `Academic synthesis for ${title}: Review foundational definitions, clarify key mechanisms, and summarize takeaways in your own words.`,
+    keyTakeaways: [
+      `Understand core formulas and definitions in ${title}.`,
+      `Contrast theoretical models with real-world student practice problems.`,
+      `Practice active recall by testing memory without opening the notes.`,
+    ],
+    flashcards: [{
+      front: `What is the primary theorem or mechanism in ${title}?`,
+      back: notes.slice(0, 140) || `Core concept emphasizing structured problem solving in ${subject || "general studies"}.`,
+    }],
+    studyTip: "Set a 25-minute Pomodoro timer and write out the main mechanism from memory on a blank sheet.",
+    source: AI_SOURCE_FALLBACK,
+  };
+}
+
+function makeStudyTipFallback(topic: string) {
+  return {
+    title: "Micro-Interleaving Method",
+    content: `Alternate between two related subjects while studying ${topic || "complex material"}. Switching contexts forces the brain to re-categorize information and can improve test-day retention.`,
+    tags: ["Interleaving", "Focus", "Retention"],
+    source: AI_SOURCE_FALLBACK,
+  };
+}
+
+function makeQuizFallback(title: string, subject: string, takeaways: string[]) {
+  const questions = takeaways.slice(0, 3).map((takeaway) => ({
+    type: "multiple_choice",
+    question: `What is a key concept from "${title}"?`,
+    options: [
+      takeaway.slice(0, 80),
+      "This is not directly related to the material",
+      "A general concept that may not apply here",
+      "An unrelated topic from a different subject",
+    ],
+    correctAnswer: "0",
+    explanation: takeaway,
+    difficulty: "medium",
+    points: 10,
+  }));
+  if (!questions.length) {
+    questions.push({
+      type: "multiple_choice",
+      question: `What is the main topic of "${title}"?`,
+      options: [subject || "General Studies", "Mathematics", "History", "Literature"],
+      correctAnswer: "0",
+      explanation: `This material covers ${title} in the subject area of ${subject || "general studies"}.`,
+      difficulty: "easy",
+      points: 10,
+    });
+  }
+  return { questions, source: AI_SOURCE_FALLBACK };
 }
 
 // Health check
@@ -234,37 +447,19 @@ app.get("/api/health", (req, res) => {
 
 // Endpoint: Generate Study Takeaways & Flashcards from Reading Material Notes
 app.post("/api/study-summary", async (req, res) => {
+  const body = isJsonRecord(req.body) ? req.body : null;
+  const title = body && readTextField(body, "title", 200, true);
+  const subject = body && readTextField(body, "subject", 160);
+  const description = body && readTextField(body, "description", 8_000);
+  const notes = body && readTextField(body, "notes", 60_000);
+  if (!body || title === null || subject === null || description === null || notes === null) {
+    return res.status(400).json({ error: "Provide a title and valid text fields within the supported size limits." });
+  }
+
   try {
-    const { title, subject, notes, description } = req.body;
-
-    if (!title) {
-      return res.status(400).json({ error: "Title is required" });
-    }
-
     const ai = getGenAi();
     if (!ai) {
-      // High-quality smart fallback if API key is not configured
-      return res.json({
-        summary: `Key study breakdown for "${title}" (${subject || 'General Studies'}): Focus on foundational core theorems, verify practical edge cases, and test memory through spaced active recall.`,
-        keyTakeaways: [
-          `Master the fundamental definitions and mechanics of ${title}.`,
-          `Analyze practical applications and common exam problem patterns.`,
-          `Synthesize notes into one-sentence visual memory anchors.`,
-          `Review mistakes within 24 hours to guarantee long-term retention.`,
-        ],
-        flashcards: [
-          {
-            front: `What is the primary concept and objective in ${title}?`,
-            back: notes ? notes.slice(0, 160) : `The core goal of ${title} is understanding the underlying system principles and execution.`,
-          },
-          {
-            front: `How do you identify exam traps regarding ${title}?`,
-            back: `Watch for edge constraints, baseline conditions, and assumptions made during problem formulations.`,
-          },
-        ],
-        studyTip: `For ${subject || 'this course'}, build 3-minute voice explanations or scribble quick diagrams on blank paper before sleeping.`,
-        source: AI_SOURCE_FALLBACK,
-      });
+      return res.json(makeStudySummaryFallback(title, subject, notes));
     }
 
     const prompt = `You are an academic learning coach for students at 'FacheeBook'.
@@ -286,43 +481,29 @@ Respond strictly with valid JSON with keys:
   "studyTip": "One actionable high-retention study technique specifically for this topic"
 }`;
 
-    const generatePromise = generateWithRetry(ai, "study-summary", prompt);
-
-    const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("Timeout")), AI_TIMEOUT_MS)
-    );
-
-    const { text, model } = await Promise.race([generatePromise, timeoutPromise]);
+    const { text, model } = await runAiRequest(res, (signal) => generateWithRetry(ai, "study-summary", prompt, signal));
     if (!text) throw new Error("No response");
 
-    const parsed = JSON.parse(text);
+    const parsed = normalizeStudySummary(JSON.parse(text));
+    if (!parsed) throw new Error("AI study summary response failed validation.");
     return res.json({ ...parsed, source: AI_SOURCE_AI, model });
   } catch (err) {
-    console.warn("AI Study Summary fallback triggered:", (err as Error).message);
-    const { title, subject, notes } = req.body;
-    return res.json({
-      summary: `Academic synthesis for ${title}: Review foundational definitions, clarify key mechanisms, and summarize takeaways in your own words.`,
-      keyTakeaways: [
-        `Understand core formulas and definitions in ${title}.`,
-        `Contrast theoretical models with real-world student practice problems.`,
-        `Practice active recall by testing memory without opening the notes.`,
-      ],
-      flashcards: [
-        {
-          front: `What is the primary theorem or mechanism in ${title}?`,
-          back: notes?.slice(0, 140) || `Core concept emphasizing structured problem solving.`,
-        },
-      ],
-      studyTip: `Set a 25-minute Pomodoro timer and write out the main mechanism from memory on a blank sheet.`,
-      source: AI_SOURCE_FALLBACK,
-    });
+    console.warn("AI Study Summary fallback triggered:", err instanceof Error ? err.message : err);
+    if (res.destroyed || res.headersSent) return;
+    return res.json(makeStudySummaryFallback(title, subject, notes));
   }
 });
 
 // Endpoint: Generate Community Study Tip
 app.post("/api/ai-study-tip", async (req, res) => {
+  const body = isJsonRecord(req.body) ? req.body : null;
+  const topic = body && readTextField(body, "topic", 160);
+  const category = body && readTextField(body, "category", 100);
+  if (!body || topic === null || category === null) {
+    return res.status(400).json({ error: "Topic and category must be valid text within the supported size limits." });
+  }
+
   try {
-    const { topic, category } = req.body;
     const ai = getGenAi();
     if (!ai) {
       return res.json({
@@ -333,79 +514,45 @@ app.post("/api/ai-study-tip", async (req, res) => {
       });
     }
 
-    const tipPromise = generateWithRetry(ai, "ai-study-tip", `Generate a practical, memorable student study tip for FacheeBook regarding "${topic || 'effective studying'}" in category "${category || 'active_recall'}".
+    const prompt = `Generate a practical, memorable student study tip for FacheeBook regarding "${topic || 'effective studying'}" in category "${category || 'active_recall'}".
 Return JSON:
 {
   "title": "Punchy Catchy Title",
   "content": "Actionable 2-3 sentence tip describing exact steps",
   "tags": ["Tag1", "Tag2", "Tag3"]
-}`);
-
-    const tipTimeout = new Promise<never>((_, reject) => {
-      setTimeout(() => reject(new Error("Study tip generation timeout")), AI_TIMEOUT_MS);
-    });
-
-    const { text, model } = await Promise.race([tipPromise, tipTimeout]);
+}`;
+    const { text, model } = await runAiRequest(res, (signal) => generateWithRetry(ai, "ai-study-tip", prompt, signal));
 
     if (text) {
-      return res.json({ ...JSON.parse(text), source: AI_SOURCE_AI, model });
+      const parsed = normalizeStudyTip(JSON.parse(text));
+      if (!parsed) throw new Error("AI study tip response failed validation.");
+      return res.json({ ...parsed, source: AI_SOURCE_AI, model });
     }
     throw new Error("Empty AI text");
   } catch (err) {
-    console.warn("AI Study Tip fallback triggered:", (err as Error).message);
-    res.json({
-      title: `Micro-Interleaving Method`,
-      content: `Alternate between two related subjects (e.g. 45 mins of problem sets, followed by 30 mins of reading). Switching contexts forces the brain to re-categorize information, boosting test-day retention by up to 25%.`,
-      tags: ['Interleaving', 'Focus', 'Retention'],
-      source: AI_SOURCE_FALLBACK,
-    });
+    console.warn("AI Study Tip fallback triggered:", err instanceof Error ? err.message : err);
+    if (res.destroyed || res.headersSent) return;
+    return res.json(makeStudyTipFallback(topic));
   }
 });
 
 // Endpoint: Generate AI Practice Quiz from Study Material
 app.post("/api/ai-generate-quiz", async (req, res) => {
+  const body = isJsonRecord(req.body) ? req.body : null;
+  const title = body && readTextField(body, "title", 200, true);
+  const subject = body && readTextField(body, "subject", 160);
+  const description = body && readTextField(body, "description", 8_000);
+  const notes = body && readTextField(body, "notes", 60_000);
+  const takeaways = body && readTextArrayField(body, "keyTakeaways", 20, 1_000);
+  if (!body || title === null || subject === null || description === null || notes === null || takeaways === null) {
+    return res.status(400).json({ error: "Provide a title and valid quiz fields within the supported size limits." });
+  }
+
   try {
-    const { title, subject, keyTakeaways, notes, description } = req.body;
-
-    if (!title) {
-      return res.status(400).json({ error: "Title is required" });
-    }
-
     const ai = getGenAi();
-    if (!ai) {
-      const takeaways = Array.isArray(keyTakeaways) ? keyTakeaways : [];
-      const fallbackQuestions = takeaways.slice(0, 3).map((takeaway: string, index: number) => ({
-        type: "multiple_choice",
-        question: `What is a key concept from "${title}"?`,
-        options: [
-          takeaway.slice(0, 80),
-          "This is not directly related to the material",
-          "A general concept that may not apply here",
-          "An unrelated topic from a different subject",
-        ],
-        correctAnswer: "0",
-        explanation: takeaway,
-        difficulty: "medium",
-        points: 10,
-      }));
+    if (!ai) return res.json(makeQuizFallback(title, subject, takeaways));
 
-      return res.json({
-        questions: fallbackQuestions.length > 0 ? fallbackQuestions : [
-          {
-            type: "multiple_choice",
-            question: `What is the main topic of "${title}"?`,
-            options: [subject || "General Studies", "Mathematics", "History", "Literature"],
-            correctAnswer: "0",
-            explanation: `This material covers ${title} in the subject area of ${subject || 'general studies'}.`,
-            difficulty: "easy",
-            points: 10,
-          },
-        ],
-        source: AI_SOURCE_FALLBACK,
-      });
-    }
-
-    const takeawaysText = Array.isArray(keyTakeaways) ? keyTakeaways.join('\n- ') : (keyTakeaways || '');
+    const takeawaysText = takeaways.join('\n- ');
     const prompt = `You are an academic quiz generator for FacheeBook, a student learning platform.
 
 Generate a practice quiz with 3-5 questions based on this study material:
@@ -440,58 +587,16 @@ Respond strictly with valid JSON:
   ]
 }`;
 
-    const generatePromise = generateWithRetry(ai, "ai-generate-quiz", prompt);
-
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      setTimeout(() => reject(new Error("Quiz generation timeout")), AI_TIMEOUT_MS);
-    });
-
-    const { text, model } = await Promise.race([generatePromise, timeoutPromise]);
+    const { text, model } = await runAiRequest(res, (signal) => generateWithRetry(ai, "ai-generate-quiz", prompt, signal));
     if (!text) throw new Error("No response");
 
-    const parsed = JSON.parse(text);
+    const parsed = normalizeQuiz(JSON.parse(text));
+    if (!parsed) throw new Error("AI quiz response failed validation.");
     return res.json({ ...parsed, source: AI_SOURCE_AI, model });
   } catch (err) {
-    console.warn("AI Quiz generation fallback triggered:", (err as Error).message);
-    const { title, subject, keyTakeaways } = req.body;
-    const takeaways = Array.isArray(keyTakeaways) ? keyTakeaways : [];
-    const takeawayQuestions = takeaways.slice(0, 3).map((takeaway: string) => ({
-      type: "multiple_choice",
-      question: `What is a key concept from "${title}"?`,
-      options: [
-        takeaway.slice(0, 80),
-        "This is not directly related to the material",
-        "A general concept that may not apply here",
-        "An unrelated topic from a different subject",
-      ],
-      correctAnswer: "0",
-      explanation: takeaway,
-      difficulty: "medium",
-      points: 10,
-    }));
-
-    return res.json({
-      questions: takeawayQuestions.length > 0 ? takeawayQuestions : [
-        {
-          type: "multiple_choice",
-          question: `What is the main topic of "${title}"?`,
-          options: [subject || "General Studies", "Mathematics", "History", "Literature"],
-          correctAnswer: "0",
-          explanation: `This material covers ${title} in the subject area of ${subject || 'general studies'}.`,
-          difficulty: "easy",
-          points: 10,
-        },
-        {
-          type: "true_false",
-          question: "You can access this material for study review anytime.",
-          correctAnswer: "true",
-          explanation: "Saved materials in FacheeBook remain available for review unless deleted.",
-          difficulty: "easy",
-          points: 5,
-        },
-      ],
-      source: AI_SOURCE_FALLBACK,
-    });
+    console.warn("AI Quiz generation fallback triggered:", err instanceof Error ? err.message : err);
+    if (res.destroyed || res.headersSent) return;
+    return res.json(makeQuizFallback(title, subject, takeaways));
   }
 });
 
@@ -553,8 +658,9 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`FacheeBook server running on http://0.0.0.0:${PORT}`);
+  const host = isProduction ? "0.0.0.0" : "127.0.0.1";
+  app.listen(PORT, host, () => {
+    console.log(`FacheeBook server running on http://${host}:${PORT}`);
   });
 }
 
