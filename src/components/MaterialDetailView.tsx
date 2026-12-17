@@ -266,79 +266,115 @@ export const MaterialDetailView: React.FC<MaterialDetailViewProps> = ({
       </div>
 
       {/* Interactive Tabs Navigation */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-slate-200">
+      <nav
+        aria-label="Material sections; scroll horizontally to see all sections"
+        className="fb-material-section-nav flex items-center gap-2 overflow-x-auto border-b border-slate-200 pb-2"
+      >
         <button
           onClick={() => setActiveTab('docs')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap ${
+          aria-label={`Files & Documents (${material.documents.length})`}
+          aria-pressed={activeTab === 'docs'}
+          title="Files & Documents"
+          className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-[11px] font-bold transition-all ${
             activeTab === 'docs'
               ? 'bg-purple-600 text-white shadow-xs'
               : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
           }`}
         >
-          <FileText className="w-4 h-4" />
-          <span>Files &amp; Documents ({material.documents.length})</span>
+          <FileText className="w-4 h-4 shrink-0" />
+          <span>Files</span>
+          <span className={`rounded-full px-1.5 py-0.5 text-[10px] ${activeTab === 'docs' ? 'bg-white/20' : 'bg-slate-100 text-slate-600'}`}>
+            {material.documents.length}
+          </span>
         </button>
 
         <button
           onClick={() => setActiveTab('photos')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap ${
+          aria-label={`Photos & Diagrams (${material.photos.length})`}
+          aria-pressed={activeTab === 'photos'}
+          title="Photos & Diagrams"
+          className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-[11px] font-bold transition-all ${
             activeTab === 'photos'
               ? 'bg-indigo-600 text-white shadow-xs'
               : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
           }`}
         >
-          <Image className="w-4 h-4" />
-          <span>Photos & Diagrams ({material.photos.length})</span>
+          <Image className="w-4 h-4 shrink-0" />
+          <span>Photos</span>
+          <span className={`rounded-full px-1.5 py-0.5 text-[10px] ${activeTab === 'photos' ? 'bg-white/20' : 'bg-slate-100 text-slate-600'}`}>
+            {material.photos.length}
+          </span>
         </button>
 
         <button
           onClick={() => setActiveTab('videos')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap ${
+          aria-label={`Video Links (${material.videoLinks.length})`}
+          aria-pressed={activeTab === 'videos'}
+          title="Video Links"
+          className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-[11px] font-bold transition-all ${
             activeTab === 'videos'
               ? 'bg-blue-600 text-white shadow-xs'
               : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
           }`}
         >
-          <Link2 className="w-4 h-4" />
-          <span>Video Links ({material.videoLinks.length})</span>
+          <Link2 className="w-4 h-4 shrink-0" />
+          <span>Links</span>
+          <span className={`rounded-full px-1.5 py-0.5 text-[10px] ${activeTab === 'videos' ? 'bg-white/20' : 'bg-slate-100 text-slate-600'}`}>
+            {material.videoLinks.length}
+          </span>
         </button>
 
         <button
           onClick={() => setActiveTab('short_videos')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap ${
+          aria-label={`Short Videos (${material.shortVideos.length})`}
+          aria-pressed={activeTab === 'short_videos'}
+          title="Short Videos"
+          className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-[11px] font-bold transition-all ${
             activeTab === 'short_videos'
               ? 'bg-emerald-600 text-white shadow-xs'
               : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
           }`}
         >
-          <Video className="w-4 h-4" />
-          <span>Short Videos ({material.shortVideos.length})</span>
+          <Video className="w-4 h-4 shrink-0" />
+          <span>Shorts</span>
+          <span className={`rounded-full px-1.5 py-0.5 text-[10px] ${activeTab === 'short_videos' ? 'bg-white/20' : 'bg-slate-100 text-slate-600'}`}>
+            {material.shortVideos.length}
+          </span>
         </button>
 
         <button
           onClick={() => setActiveTab('notes')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap ${
+          aria-label={`Notes & Takeaways (${material.keyTakeaways.length})`}
+          aria-pressed={activeTab === 'notes'}
+          title="Notes & Takeaways"
+          className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-[11px] font-bold transition-all ${
             activeTab === 'notes'
               ? 'bg-amber-500 text-slate-950 shadow-xs'
               : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
           }`}
         >
-          <BookOpen className="w-4 h-4" />
-          <span>Notes & Takeaways ({material.keyTakeaways.length})</span>
+          <BookOpen className="w-4 h-4 shrink-0" />
+          <span>Notes</span>
+          <span className={`rounded-full px-1.5 py-0.5 text-[10px] ${activeTab === 'notes' ? 'bg-white/20' : 'bg-slate-100 text-slate-600'}`}>
+            {material.keyTakeaways.length}
+          </span>
         </button>
 
         <button
           onClick={() => setActiveTab('quiz')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap ${
+          aria-label="Active Recall Quiz"
+          aria-pressed={activeTab === 'quiz'}
+          title="Active Recall Quiz"
+          className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-[11px] font-bold transition-all ${
             activeTab === 'quiz'
               ? 'bg-rose-600 text-white shadow-xs'
               : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
           }`}
         >
-          <Layers className="w-4 h-4" />
-          <span>Active Recall Quiz</span>
+          <Layers className="w-4 h-4 shrink-0" />
+          <span>Quiz</span>
         </button>
-      </div>
+      </nav>
 
       {/* Tab 1: Files & Documents */}
       {activeTab === 'docs' && (
@@ -434,7 +470,7 @@ export const MaterialDetailView: React.FC<MaterialDetailViewProps> = ({
               <div className="min-w-0 lg:col-span-2">
                 {selectedDocPreview ? (
                   <Suspense fallback={<div role="status" className="flex h-[60vh] items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-600">Loading document reader...</div>}>
-                    <DocumentReader file={selectedDocPreview} onDownload={handleDownload} />
+                    <DocumentReader file={selectedDocPreview} />
                   </Suspense>
                 ) : (
                   <div className="flex h-64 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-sm text-slate-500">
