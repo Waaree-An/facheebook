@@ -10,14 +10,22 @@ import { isPdfDocument } from '../utils/pdfHelper';
 import { getAttachmentFormat, isTextAttachment } from '../utils/documentFiles';
 import confetti from 'canvas-confetti';
 import { DeleteMaterialDialog } from './DeleteMaterialDialog';
+import { FilterDropdown } from './FilterDropdown';
 
 const DocumentReader = lazy(() => import('./DocumentReader').then((module) => ({ default: module.DocumentReader })));
+
+const readingStatusOptions: { value: ReadingStatus; label: string }[] = [
+  { value: 'to_read', label: '📌 To Read' },
+  { value: 'reading', label: '📖 Reading' },
+  { value: 'under_review', label: '🔍 Under Review' },
+  { value: 'completed', label: '✅ Completed' },
+];
 
 interface MaterialDetailViewProps {
   material: ReadingMaterial;
   onBack: () => void;
   onEdit: (material: ReadingMaterial) => void;
-  onDelete: (id: string) => void;
+  onDelete: (id: string) => string | null;
   onShare: (material: ReadingMaterial) => void;
   onUpdateMaterial: (updated: ReadingMaterial) => void;
 }
@@ -128,17 +136,15 @@ export const MaterialDetailView: React.FC<MaterialDetailViewProps> = ({
         </button>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {/* Status selector */}
-          <select
+          <span id="material-status-label" className="sr-only">Material status</span>
+          <FilterDropdown
+            id="material-status"
+            labelId="material-status-label"
             value={material.status}
-            onChange={(e) => handleStatusChange(e.target.value as ReadingStatus)}
-            className="px-3 py-1.5 text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl outline-none"
-          >
-            <option value="to_read">📌 To Read</option>
-            <option value="reading">📖 Reading</option>
-            <option value="under_review">🔍 Under Review</option>
-            <option value="completed">✅ Completed</option>
-          </select>
+            options={readingStatusOptions}
+            onChange={handleStatusChange}
+            className="fb-status-change-dropdown"
+          />
 
           <button
             onClick={() => onShare(material)}

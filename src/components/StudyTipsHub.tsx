@@ -15,6 +15,7 @@ import { getApiUrl } from '../utils/api';
 import { VoiceTipRecorder } from './VoiceTipRecorder';
 import { VoiceMessagePlayer } from './VoiceMessagePlayer';
 import { VoiceMessageRecorder } from './VoiceMessageRecorder';
+import { FilterDropdown } from './FilterDropdown';
 import confetti from 'canvas-confetti';
 
 const tipSanitizeSchema = {
@@ -22,6 +23,15 @@ const tipSanitizeSchema = {
   tagNames: [...(defaultSchema.tagNames ?? []), 'u'],
   attributes: { ...defaultSchema.attributes, u: [] },
 };
+
+const tipFormCategories: Array<{ value: StudyTip['category']; label: string }> = [
+  { value: 'active_recall', label: 'Active Recall' },
+  { value: 'time_management', label: 'Time & Focus' },
+  { value: 'note_taking', label: 'Note Taking' },
+  { value: 'exam_prep', label: 'Exam Strategy' },
+  { value: 'wellness', label: 'Wellness' },
+  { value: 'resource_sharing', label: 'Group Sharing' },
+];
 
 const tipMarkdownComponents: Components = {
   p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
@@ -717,19 +727,17 @@ export const StudyTipsHub: React.FC<StudyTipsHubProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Category</label>
-                  <select
+                  <span id="study-tip-form-category-label" className="block text-xs font-bold text-slate-700 mb-1">
+                    Category
+                  </span>
+                  <FilterDropdown<StudyTip['category']>
+                    id="study-tip-form-category"
+                    labelId="study-tip-form-category-label"
                     value={category}
-                    onChange={(e) => setCategory(e.target.value as any)}
-                    className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl outline-none font-semibold"
-                  >
-                    <option value="active_recall">Active Recall</option>
-                    <option value="time_management">Time & Focus</option>
-                    <option value="note_taking">Note Taking</option>
-                    <option value="exam_prep">Exam Strategy</option>
-                    <option value="wellness">Wellness</option>
-                    <option value="resource_sharing">Group Sharing</option>
-                  </select>
+                    options={tipFormCategories}
+                    onChange={setCategory}
+                    className="fb-tip-form-category w-full"
+                  />
                 </div>
               </div>
 

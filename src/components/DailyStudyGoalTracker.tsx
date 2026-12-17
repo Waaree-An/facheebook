@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { DailyStudyGoal, ReadingMaterial } from '../types';
 import confetti from 'canvas-confetti';
+import { FilterDropdown } from './FilterDropdown';
 
 interface DailyStudyGoalTrackerProps {
   goal: DailyStudyGoal;
@@ -23,7 +24,6 @@ export const DailyStudyGoalTracker: React.FC<DailyStudyGoalTrackerProps> = ({
   const [isExpanded, setIsExpanded] = useState(true);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [customPagesInput, setCustomPagesInput] = useState('');
-  const [selectedMaterialIdToReview, setSelectedMaterialIdToReview] = useState('');
   
   // Settings edit state
   const [editTargetPages, setEditTargetPages] = useState(goal.targetPages);
@@ -100,7 +100,6 @@ export const DailyStudyGoalTracker: React.FC<DailyStudyGoalTrackerProps> = ({
     };
 
     onUpdateGoal(updated);
-    setSelectedMaterialIdToReview('');
   };
 
   const handleSaveSettings = (e: React.FormEvent) => {
@@ -135,9 +134,9 @@ export const DailyStudyGoalTracker: React.FC<DailyStudyGoalTrackerProps> = ({
   const unreviewedMaterials = materials.filter((m) => !goal.materialsReviewedIds.includes(m.id));
 
   return (
-    <div id="daily-study-goals" className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden transition-all">
+    <div id="daily-study-goals" className="bg-white rounded-3xl border border-slate-200/90 shadow-xs transition-all">
       {/* Top Banner & Control Bar */}
-      <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-[#111619] via-[#111619] to-[#1B242A] border-b border-slate-100">
+      <div className="rounded-t-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-[#111619] via-[#111619] to-[#1B242A] border-b border-slate-100">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-xs shrink-0">
             <Target className="w-5 h-5" />
@@ -504,24 +503,31 @@ export const DailyStudyGoalTracker: React.FC<DailyStudyGoalTrackerProps> = ({
 
               {/* Select Material to Review Quick-Action */}
               <div className="pt-2 border-t border-slate-200/60 space-y-2">
-                <div className="flex items-center gap-1.5">
-                  <select
-                    value={selectedMaterialIdToReview}
-                    onChange={(e) => {
-                      if (e.target.value) {
-                        handleToggleReviewMaterial(e.target.value);
-                      }
-                    }}
-                    className="flex-1 px-2.5 py-1 text-xs font-medium bg-white border border-slate-200 rounded-lg outline-none text-slate-700 truncate"
-                  >
-                    <option value="">+ Mark a material as reviewed today...</option>
-                    {unreviewedMaterials.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.title} ({m.subject})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <span id="daily-review-material-label" className="sr-only">Mark a material reviewed today</span>
+                <FilterDropdown<string>
+                  id="daily-review-material-filter"
+                  labelId="daily-review-material-label"
+                  value=""
+                  options={[
+                    {
+                      value: '',
+                      label: unreviewedMaterials.length > 0
+                        ? '+ Mark a material as reviewed today...'
+                        : materials.length === 0
+                          ? 'No materials available to review yet'
+                          : 'All materials reviewed today',
+                    },
+                    ...unreviewedMaterials.map((material) => ({
+                      value: material.id,
+                      label: `${material.title} (${material.subject})`,
+                    })),
+                  ]}
+                  onChange={(materialId) => {
+                    if (materialId) handleToggleReviewMaterial(materialId);
+                  }}
+                  disabled={unreviewedMaterials.length === 0}
+                  className="fb-daily-review-dropdown min-w-0 flex-1"
+                />
 
                 {/* Chips of Materials Reviewed Today */}
                 {reviewedMaterials.length > 0 ? (
@@ -549,11 +555,11 @@ export const DailyStudyGoalTracker: React.FC<DailyStudyGoalTrackerProps> = ({
                       </div>
                     ))}
                   </div>
-                ) : (
+                ) : unreviewedMaterials.length > 0 ? (
                   <p className="text-[10px] text-slate-400 italic">
                     No materials reviewed yet today. Select one above or review via cards.
                   </p>
-                )}
+                ) : null}
               </div>
             </div>
           </div>

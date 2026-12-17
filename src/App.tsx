@@ -8,12 +8,28 @@ interface GamificationStatDelta {
   materialsCompleted?: number;
   studyMinutes?: number;
 }
+type MaterialSort = 'updated' | 'title' | 'progress' | 'priority';
+
+const STATUS_FILTER_OPTIONS: FilterDropdownOption<ReadingStatus | 'all'>[] = [
+  { value: 'all', label: 'Any status' },
+  { value: 'reading', label: 'In progress' },
+  { value: 'to_read', label: 'To read' },
+  { value: 'under_review', label: 'Under review' },
+  { value: 'completed', label: 'Completed' },
+];
+
+const MATERIAL_SORT_OPTIONS: FilterDropdownOption<MaterialSort>[] = [
+  { value: 'updated', label: 'Recently updated' },
+  { value: 'progress', label: 'Reading progress' },
+  { value: 'priority', label: 'Priority' },
+  { value: 'title', label: 'Title A–Z' },
+];
 import { INITIAL_READING_MATERIALS, INITIAL_STUDY_TIPS } from './utils/initialData';
 import { loadMaterialsFromDB, saveMaterialsToDB, loadTipsFromDB, saveTipsToDB } from './utils/storage';
 import { Navbar } from './components/Navbar';
 import { FacheeBookLogo } from './components/FacheeBookLogo';
 import { MaterialCard } from './components/MaterialCard';
-import { DashboardAlertBanner } from './components/DashboardAlertBanner';
+import { FilterDropdown, type FilterDropdownOption } from './components/FilterDropdown';
 import { DailyStudyGoalTracker } from './components/DailyStudyGoalTracker';
 import { DailyStudyGoal } from './types';
 import { loadDailyGoal, saveDailyGoal, getYesterdayDateString, isGoalAchieved } from './utils/dailyGoals';
@@ -192,13 +208,15 @@ export default function App() {
     }
   });
   const [filterInactiveOnly, setFilterInactiveOnly] = useState<boolean>(false);
+  const [isHomeReviewReminderDismissed, setIsHomeReviewReminderDismissed] = useState(false);
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSubject, setSelectedSubject] = useState<string>('all');
-  const [selectedStatus, setSelectedStatus] = useState<string>('all');
+  const [selectedStatus, setSelectedStatus] = useState<ReadingStatus | 'all'>('all');
   const [selectedMediaType, setSelectedMediaType] = useState<string>('all');
-  const [sortBy, setSortBy] = useState<'updated' | 'title' | 'progress' | 'priority'>('updated');
+  const [isFiltersExpanded, setIsFiltersExpanded] = useState(false);
+  const [sortBy, setSortBy] = useState<MaterialSort>('updated');
 
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -1165,20 +1183,24 @@ export default function App() {
         return false;
       }
 
-      // Search match
-      const query = searchQuery.toLowerCase();
-      const matchesSearch =
-        !query ||
-        m.title.toLowerCase().includes(query) ||
-        m.subject.toLowerCase().includes(query) ||
-        m.author.toLowerCase().includes(query) ||
-        (m.description || '').toLowerCase().includes(query) ||
-        m.tags.some((t) => t.toLowerCase().includes(query)) ||
-        (m.keyTakeaways || []).some((takeaway) => takeaway.toLowerCase().includes(query)) ||
-        (m.keyDefinitions || []).some(({ term, definition }) => `${term} ${definition}`.toLowerCase().includes(query)) ||
-        m.documents.some((d) => d.name.toLowerCase().includes(query)) ||
-        m.videoLinks.some((video) => `${video.title} ${video.url} ${video.notes || ''}`.toLowerCase().includes(query)) ||
-        m.shortVideos.some((video) => `${video.name} ${video.format}`.toLowerCase().includes(query));
+      // Match each search term anywhere in the material's searchable details.
+      const searchableText = [
+        m.title,
+        m.subject,
+        m.author,
+        m.professor,
+        m.semester,
+        m.status.replace(/_/g, ' '),
+        m.description,
+        ...m.tags,
+        ...m.keyTakeaways,
+        ...(m.keyDefinitions || []).flatMap(({ term, definition }) => [term, definition]),
+        ...m.documents.map(({ name }) => name),
+        ...m.photos.map(({ name }) => name),
+        ...m.videoLinks.flatMap(({ title, url, notes }) => [title, url, notes]),
+        ...m.shortVideos.flatMap(({ name, format }) => [name, format]),
+      ].filter(Boolean).join(' ').toLocaleLowerCase();
+      const matchesSearch = searchTerms.every((term) => searchableText.includes(term));
 
       // Subject match
       const matchesSubject = selectedSubject === 'all' || m.subject === selectedSubject;
@@ -1630,162 +1652,175 @@ export default function App() {
             </section>
 
             {/* Filter & Search Bar */}
-            <div className="bg-white p-3 sm:p-4 rounded-3xl border border-slate-200/90 shadow-xs space-y-3">
-              <div className="flex flex-col gap-3 md:flex-row md:items-center">
-                {/* Search Box */}
-                <div className="relative flex-1 w-full">
+            <section aria-label="Search and filter study materials" className="space-y-3 rounded-3xl border border-slate-200/90 bg-white p-3 shadow-xs sm:p-4">
+              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                <div className="relative min-w-0">
+                  <label htmlFor="material-search" className="sr-only">Search library</label>
                   <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     id="material-search"
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search materials…"
-                    aria-label="Search reading materials"
-                    className="w-full pl-9 pr-20 py-3 text-sm bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-indigo-500 focus:bg-white transition-all font-medium"
+                    placeholder="Search titles, subjects, notes…"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-9 pr-20 text-sm font-medium outline-none transition-all focus:border-indigo-500 focus:bg-white"
                   />
                   <div className="fb-search-tools">
                     {searchQuery ? <button type="button" onClick={() => setSearchQuery('')} aria-label="Clear search" title="Clear search"><X size={15} /></button> : null}
                     <kbd>/</kbd>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setIsFiltersExpanded((expanded) => !expanded)}
+                  aria-expanded={isFiltersExpanded}
+                  aria-controls="library-filters"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                >
+                  <Filter className="h-4 w-4" />
+                  Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+                  <span aria-hidden="true">{isFiltersExpanded ? '−' : '+'}</span>
+                </button>
+              </div>
 
-                {/* Course/Subject Filter */}
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <select
-                    value={selectedSubject}
-                    onChange={(e) => setSelectedSubject(e.target.value)}
-                    className="fb-material-filter-select w-full sm:w-auto px-3 py-2 text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl outline-none text-slate-700"
-                  >
-                    <option value="all">📚 All Subjects</option>
-                    {availableSubjects.map((sub) => (
-                      <option key={sub} value={sub}>
-                        {sub}
-                      </option>
-                    ))}
-                  </select>
+              {isFiltersExpanded && (
+                <div id="library-filters" className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
+                  <div className="grid gap-3 sm:max-w-3xl sm:grid-cols-2">
+                    <div className="fb-material-filter-field min-w-0">
+                      <label id="material-subject-label">Subject</label>
+                      <FilterDropdown<string>
+                        id="material-subject-filter"
+                        labelId="material-subject-label"
+                        value={selectedSubject}
+                        onChange={setSelectedSubject}
+                        options={[
+                          { value: 'all', label: 'All subjects' },
+                          ...availableSubjects.map((subject) => ({ value: subject, label: subject })),
+                        ]}
+                      />
+                    </div>
 
-                  {/* Status Filter */}
-                  <select
-                    value={selectedStatus}
-                    onChange={(e) => setSelectedStatus(e.target.value)}
-                    className="fb-material-filter-select w-full sm:w-auto px-3 py-2 text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl outline-none text-slate-700"
-                  >
-                    <option value="all">⚡ All Statuses</option>
-                    <option value="reading">📖 In Progress</option>
-                    <option value="to_read">📌 To Read</option>
-                    <option value="under_review">🔍 Under Review</option>
-                    <option value="completed">✅ Completed</option>
-                  </select>
+                    <div className="fb-material-filter-field min-w-0">
+                      <label id="material-status-label">Status</label>
+                      <FilterDropdown<ReadingStatus | 'all'>
+                        id="material-status-filter"
+                        labelId="material-status-label"
+                        value={selectedStatus}
+                        onChange={setSelectedStatus}
+                        options={STATUS_FILTER_OPTIONS}
+                        className="fb-status-filter-control"
+                      />
+                    </div>
+                  </div>
 
-                  {/* Sort By */}
-                  <select
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value as any)}
-                    className="fb-material-filter-select w-full sm:w-auto px-3 py-2 text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl outline-none text-slate-700"
-                  >
-                    <option value="updated">🕒 Recent</option>
-                    <option value="progress">📊 Progress</option>
-                    <option value="priority">🔥 Priority</option>
-                    <option value="title">🔤 Title</option>
-                  </select>
+                  <details className="fb-secondary-filters rounded-xl border border-slate-200 bg-white">
+                    <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-3 text-sm font-bold text-slate-700">
+                      <span>More filters</span>
+                      <span className="text-xs font-semibold text-slate-500">
+                        {activeSecondaryFilterCount > 0 ? `${activeSecondaryFilterCount} active` : 'Content type and review'}
+                      </span>
+                    </summary>
+                    <div className="border-t border-slate-100 p-3">
+                      <div className="flex flex-wrap gap-2 text-xs" aria-label="Additional material filters">
+                        <button
+                          type="button"
+                          aria-pressed={selectedMediaType === 'all'}
+                          onClick={() => setSelectedMediaType('all')}
+                          className={`min-h-10 rounded-xl px-3 py-2 font-bold transition ${
+                            selectedMediaType === 'all' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          }`}
+                        >
+                          All materials
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={selectedMediaType === 'has_docs'}
+                          onClick={() => setSelectedMediaType('has_docs')}
+                          className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 py-2 font-bold transition ${
+                            selectedMediaType === 'has_docs' ? 'bg-purple-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          }`}
+                        >
+                          <FileText className="h-3.5 w-3.5" /> Documents
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={selectedMediaType === 'has_photos'}
+                          onClick={() => setSelectedMediaType('has_photos')}
+                          className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 py-2 font-bold transition ${
+                            selectedMediaType === 'has_photos' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          }`}
+                        >
+                          <Image className="h-3.5 w-3.5" /> Photos
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={selectedMediaType === 'has_videos'}
+                          onClick={() => setSelectedMediaType('has_videos')}
+                          className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 py-2 font-bold transition ${
+                            selectedMediaType === 'has_videos' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          }`}
+                        >
+                          <Link2 className="h-3.5 w-3.5" /> Video links
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={selectedMediaType === 'has_short_videos'}
+                          onClick={() => setSelectedMediaType('has_short_videos')}
+                          className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 py-2 font-bold transition ${
+                            selectedMediaType === 'has_short_videos' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          }`}
+                        >
+                          <Video className="h-3.5 w-3.5" /> Short videos
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={filterInactiveOnly}
+                          onClick={() => setFilterInactiveOnly(!filterInactiveOnly)}
+                          className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 py-2 font-bold transition ${
+                            filterInactiveOnly
+                              ? 'bg-amber-600 text-white shadow-xs'
+                              : inactivityAlerts.length > 0
+                                ? 'border border-amber-300 bg-amber-100 text-amber-900 hover:bg-amber-200'
+                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          }`}
+                          title="Show only materials that need review"
+                        >
+                          <BellRing className="h-3.5 w-3.5" />
+                          Needs review ({inactivityAlerts.length})
+                        </button>
+                      </div>
+                    </div>
+                  </details>
                 </div>
-              </div>
-
-              {/* Media Format & Inactivity Filter Pills */}
-              <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100 text-xs fb-filter-strip">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">
-                  Filter:
-                </span>
-
-                {/* Inactivity Alert Toggle Pill */}
-                <button
-                  onClick={() => setFilterInactiveOnly(!filterInactiveOnly)}
-                  className={`px-2.5 py-1 rounded-lg font-bold transition-all flex items-center gap-1.5 whitespace-nowrap ${
-                    filterInactiveOnly
-                      ? 'bg-amber-600 text-white shadow-xs'
-                      : inactivityAlerts.length > 0
-                      ? 'bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-                  title="Toggle filter to show only inactive materials requiring review"
-                >
-                  <BellRing className={`w-3.5 h-3.5 ${inactivityAlerts.length > 0 ? 'text-amber-700 animate-pulse' : ''}`} />
-                  <span>Review Due ({inactivityAlerts.length})</span>
-                </button>
-
-                <div className="w-px h-4 bg-slate-200 mx-1" />
-
-                <button
-                  onClick={() => setSelectedMediaType('all')}
-                  className={`px-2.5 py-1 rounded-lg font-bold transition-all whitespace-nowrap ${
-                    selectedMediaType === 'all'
-                      ? 'bg-indigo-600 text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  All Formats ({materials.length})
-                </button>
-                <button
-                  onClick={() => setSelectedMediaType('has_docs')}
-                  className={`px-2.5 py-1 rounded-lg font-bold transition-all flex items-center gap-1 whitespace-nowrap ${
-                    selectedMediaType === 'has_docs'
-                      ? 'bg-purple-600 text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>Has Documents</span>
-                </button>
-                <button
-                  onClick={() => setSelectedMediaType('has_photos')}
-                  className={`px-2.5 py-1 rounded-lg font-bold transition-all flex items-center gap-1 whitespace-nowrap ${
-                    selectedMediaType === 'has_photos'
-                      ? 'bg-indigo-600 text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  <Image className="w-3.5 h-3.5" />
-                  <span>Has Photos</span>
-                </button>
-                <button
-                  onClick={() => setSelectedMediaType('has_videos')}
-                  className={`px-2.5 py-1 rounded-lg font-bold transition-all flex items-center gap-1 whitespace-nowrap ${
-                    selectedMediaType === 'has_videos'
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  <Link2 className="w-3.5 h-3.5" />
-                  <span>Has Video Links</span>
-                </button>
-                <button
-                  onClick={() => setSelectedMediaType('has_short_videos')}
-                  className={`px-2.5 py-1 rounded-lg font-bold transition-all flex items-center gap-1 whitespace-nowrap ${
-                    selectedMediaType === 'has_short_videos'
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  <Video className="w-3.5 h-3.5" />
-                  <span>Has Short Videos</span>
-                </button>
-              </div>
-            </div>
+              )}
+            </section>
 
             {/* Results count and one-tap reset keep filter state understandable. */}
             <div className="fb-results-row">
-              <div><strong>{filteredMaterials.length}</strong> of <strong>{materials.length}</strong> materials <span>shown</span></div>
-              {(searchQuery || selectedSubject !== 'all' || selectedStatus !== 'all' || selectedMediaType !== 'all' || filterInactiveOnly) && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <span><strong>{filteredMaterials.length}</strong> of <strong>{materials.length}</strong> materials <span>shown</span></span>
+                <div className="fb-results-sort">
+                  <span id="material-sort-label">Sort by</span>
+                  <FilterDropdown<MaterialSort>
+                    id="material-sort"
+                    labelId="material-sort-label"
+                    value={sortBy}
+                    onChange={setSortBy}
+                    options={MATERIAL_SORT_OPTIONS}
+                    className="fb-sort-filter-control"
+                  />
+                </div>
+              </div>
+              {hasActiveLibraryFilters && (
                 <button type="button" onClick={() => { setSearchQuery(''); setSelectedSubject('all'); setSelectedStatus('all'); setSelectedMediaType('all'); setFilterInactiveOnly(false); }}>
-                  <X size={14} /> Clear filters
+                  <X size={14} /> Clear all
                 </button>
               )}
             </div>
 
             {/* Materials Grid */}
             {filteredMaterials.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
                 {filteredMaterials.map((material) => {
                   const isInactive = inactiveIdSet.has(material.id);
                   const alertItem = inactivityAlerts.find((a) => a.material.id === material.id);
