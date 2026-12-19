@@ -1162,6 +1162,30 @@ html[data-theme="light"] .fb-mobile-more-menu button:focus-visible {
   outline-color: #854d0e;
 }
 
+html[data-theme="light"] .fb-mobile-dock {
+  border-color: #cbd5e1;
+  background: rgba(255, 255, 255, .96);
+  box-shadow: 0 12px 36px rgba(15, 23, 42, .16);
+}
+
+html[data-theme="light"] .fb-mobile-dock > button:not(.fb-dock-add) {
+  color: #475569;
+}
+
+html[data-theme="light"] .fb-mobile-dock > button.is-active:not(.fb-dock-add) {
+  background: #fef3c7;
+  color: #713f12;
+}
+
+html[data-theme="light"] .fb-mobile-dock > .fb-dock-add {
+  background: #f4c75b;
+  color: #080a0b;
+}
+
+html[data-theme="light"] .fb-mobile-dock > button:focus-visible {
+  outline-color: #854d0e;
+}
+
 html[data-theme="light"] #account-settings-menu {
   border-color: #cbd5e1 !important;
   background: #ffffff !important;
