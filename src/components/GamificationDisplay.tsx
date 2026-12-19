@@ -15,7 +15,7 @@ export const GamificationDisplay: React.FC<GamificationDisplayProps> = ({
   const progress = xpProgressPercent(gamification);
 
   return (
-    <div className="bg-[#111619] rounded-3xl border border-amber-300/20 shadow-xl shadow-black/10 p-5 mb-6">
+    <div className="fb-gamification-display bg-[#111619] rounded-3xl border border-amber-300/20 shadow-xl shadow-black/10 p-5 mb-6">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-400/10 text-amber-300 shadow-sm">
