@@ -43,7 +43,7 @@ import {
   Sparkles, CheckCircle2, Image, Video, FileText, Link2, 
   Flame, Clock, ArrowUpDown, BellRing, Bell, AlertTriangle, House,
   Heart, Youtube, Facebook, ExternalLink, Route, Trophy, Zap, ZapIcon, Timer, CalendarDays, Award,
-  UsersRound,
+  UsersRound, MoreHorizontal, Info,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { GamificationDisplay } from './components/GamificationDisplay';
@@ -166,6 +166,8 @@ export default function App() {
   const [selectedMaterialDetail, setSelectedMaterialDetail] = useState<ReadingMaterial | null>(null);
   const [areNavigationBarsHidden, setAreNavigationBarsHidden] = useState(false);
   const [isMobileDockVisible, setIsMobileDockVisible] = useState(true);
+  const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
+  const mobileDockRef = useRef<HTMLElement | null>(null);
   const previousScrollYRef = useRef(0);
   const scrollDirectionRef = useRef<'up' | 'down' | null>(null);
   const scrollDirectionStartRef = useRef(0);
@@ -198,6 +200,23 @@ export default function App() {
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
+
+  useEffect(() => {
+    if (!isMobileMoreOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsMobileMoreOpen(false);
+    };
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (event.target instanceof Node && mobileDockRef.current?.contains(event.target)) return;
+      setIsMobileMoreOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    document.addEventListener('pointerdown', closeOnOutsidePointer);
+    return () => {
+      window.removeEventListener('keydown', closeOnEscape);
+      document.removeEventListener('pointerdown', closeOnOutsidePointer);
+    };
+  }, [isMobileMoreOpen]);
 
   // Inactivity Alert System State
   const [alertThresholdDays, setAlertThresholdDays] = useState<number>(() => {
@@ -1168,16 +1187,17 @@ export default function App() {
     handleSetThresholdDays(1);
   };
 
-  const handleMobileTabClick = (tab: 'home' | 'materials' | 'roadmap' | 'community' | 'flashcards') => {
+  const handleMobileTabClick = (tab: 'home' | 'today' | 'materials' | 'roadmap' | 'tips' | 'community' | 'flashcards' | 'about') => {
+    setIsMobileMoreOpen(false);
     setSelectedMaterialDetail(null);
-    if (currentTab === tab) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
     if (tab === 'flashcards') {
       setCurrentTab(tab);
       setFlashcardTarget(null);
       setIsFlashcardModalOpen(true);
+      return;
+    }
+    if (currentTab === tab) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
     setCurrentTab(tab);
@@ -1364,6 +1384,7 @@ export default function App() {
         materials={materials}
         currentTab={currentTab}
         onSelectTab={(tab) => {
+          setIsMobileMoreOpen(false);
           setCurrentTab(tab);
           setSelectedMaterialDetail(null);
           if (tab === 'today') window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2065,6 +2086,7 @@ export default function App() {
       {/* Persistent mobile navigation: core destinations stay reachable on every screen. */}
       {!selectedMaterialDetail && (
         <nav
+          ref={mobileDockRef}
           className={`fb-mobile-dock transition-all duration-200 motion-reduce:transition-none ${isMobileDockVisible ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-full opacity-0'}`}
           aria-label="Main navigation"
         >
@@ -2076,25 +2098,43 @@ export default function App() {
           </button>
           <button
             type="button"
-            onClick={handleOpenToday}
-            className={currentTab === 'today' ? 'is-active' : ''}
-            aria-current={currentTab === 'today' ? 'page' : undefined}
-            aria-label="Today's study goals"
+            onClick={() => { setEditingMaterial(null); setIsAddModalOpen(true); }}
+            className="fb-dock-add"
+            aria-label="Add study material"
           >
-            <Target size={19} /><span>Today</span>
-          </button>
-          <button type="button" onClick={() => { setEditingMaterial(null); setIsAddModalOpen(true); }} className="fb-dock-add" aria-label="Add study material">
             <Plus size={21} /><span>Add</span>
           </button>
           <button type="button" onClick={() => handleMobileTabClick('roadmap')} className={currentTab === 'roadmap' ? 'is-active' : ''} aria-current={currentTab === 'roadmap' ? 'page' : undefined}>
             <Route size={19} /><span>Progress</span>
           </button>
-          <button type="button" onClick={() => handleMobileTabClick('community')} className={currentTab === 'community' ? 'is-active' : ''} aria-current={currentTab === 'community' ? 'page' : undefined} aria-label="Peers">
-            <UsersRound size={19} /><span>Peers</span>
+          <button
+            type="button"
+            onClick={() => setIsMobileMoreOpen((open) => !open)}
+            className={isMobileMoreOpen || ['today', 'tips', 'community', 'flashcards', 'about'].includes(currentTab) ? 'is-active' : ''}
+            aria-expanded={isMobileMoreOpen}
+            aria-controls="fb-mobile-more-menu"
+          >
+            <MoreHorizontal size={19} /><span>More</span>
           </button>
-          <button type="button" onClick={() => handleMobileTabClick('flashcards')} className={currentTab === 'flashcards' ? 'is-active' : ''} aria-current={currentTab === 'flashcards' ? 'page' : undefined}>
-            <Layers size={19} /><span>Cards</span>
-          </button>
+          {isMobileMoreOpen && (
+            <div id="fb-mobile-more-menu" className="fb-mobile-more-menu" role="group" aria-label="More destinations">
+              <button type="button" onClick={() => handleMobileTabClick('today')} aria-current={currentTab === 'today' ? 'page' : undefined}>
+                <Target size={18} /><span>Today</span>
+              </button>
+              <button type="button" onClick={() => handleMobileTabClick('tips')} aria-current={currentTab === 'tips' ? 'page' : undefined}>
+                <Lightbulb size={18} /><span>Tips</span>
+              </button>
+              <button type="button" onClick={() => handleMobileTabClick('community')} aria-current={currentTab === 'community' ? 'page' : undefined}>
+                <UsersRound size={18} /><span>Peers</span>
+              </button>
+              <button type="button" onClick={() => handleMobileTabClick('flashcards')} aria-current={currentTab === 'flashcards' ? 'page' : undefined}>
+                <Layers size={18} /><span>Cards</span>
+              </button>
+              <button type="button" onClick={() => handleMobileTabClick('about')} aria-current={currentTab === 'about' ? 'page' : undefined}>
+                <Info size={18} /><span>About</span>
+              </button>
+            </div>
+          )}
         </nav>
       )}
 
