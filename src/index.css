@@ -544,14 +544,19 @@ html:not([data-theme="light"]) .fb-footer-youtube:hover {
     position: absolute; right: 0; bottom: calc(100% + 10px); z-index: 1;
     display: grid; gap: 4px; width: min(16rem, calc(100vw - 20px)); padding: 8px;
     border: 1px solid rgba(244,199,91,.25); border-radius: 16px;
-    background: rgba(8,10,11,.98); box-shadow: 0 12px 36px rgba(0,0,0,.4);
+    background: linear-gradient(155deg, rgba(27,36,42,.99), rgba(8,10,11,.99));
+    box-shadow: 0 12px 36px rgba(0,0,0,.4), 0 2px 12px rgba(244,199,91,.08);
     backdrop-filter: blur(18px); max-height: min(60dvh, 24rem); overflow-y: auto;
+    transform-origin: bottom right; animation: fb-mobile-more-enter 180ms cubic-bezier(.16, 1, .3, 1) both;
   }
   .fb-mobile-more-menu button {
-    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px;
-    padding: 0 12px; border-radius: 11px; color: #D6D3D1;
+    display: flex; flex-direction: row; align-items: center; justify-content: flex-start;
+    gap: 10px; width: 100%; min-height: 44px; padding: 0 12px;
+    border-radius: 11px; color: #D6D3D1;
     text-align: left; font-size: 12px; font-weight: 750;
   }
+  .fb-mobile-more-menu button svg { flex: 0 0 auto; }
+  .fb-mobile-more-menu button:focus-visible { outline: 2px solid #F4C75B; outline-offset: 2px; }
   .fb-mobile-more-menu button:hover,
   .fb-mobile-more-menu button[aria-current="page"] {
     background: rgba(244,199,91,.12); color: #F4C75B;
@@ -582,8 +587,13 @@ html:not([data-theme="light"]) .fb-footer-youtube:hover {
 @media (max-width: 360px) {
   .fb-primary-nav .fb-primary-nav-button { padding-inline: 5px; font-size: 10px; }
 }
+@keyframes fb-mobile-more-enter {
+  from { opacity: 0; transform: translateY(8px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .fb-mobile-more-menu { animation: none; }
 }
 
 .fb-docx-preview { overflow-x: auto; }
