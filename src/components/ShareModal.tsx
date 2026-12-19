@@ -369,7 +369,7 @@ Shared from FacheeBook Study Space`;
         )}
 
         {/* Tab Controls */}
-        <div className="flex bg-slate-800 p-1 rounded-2xl text-xs font-bold">
+        <div className="fb-share-tabs flex bg-slate-800 p-1 rounded-2xl text-xs font-bold">
           {materialToShare && (
             <button
               onClick={() => setActiveTab('card')}
