@@ -1142,6 +1142,26 @@ html[data-theme="light"] .fb-tip-category-menu button:hover {
   background: #f1f5f9;
 }
 
+html[data-theme="light"] .fb-mobile-more-menu {
+  border-color: #cbd5e1;
+  background: linear-gradient(155deg, #ffffff, #f8fafc);
+  box-shadow: 0 12px 36px rgba(15, 23, 42, .16), 0 2px 12px rgba(15, 23, 42, .08);
+}
+
+html[data-theme="light"] .fb-mobile-more-menu button {
+  color: #334155;
+}
+
+html[data-theme="light"] .fb-mobile-more-menu button:hover,
+html[data-theme="light"] .fb-mobile-more-menu button[aria-current="page"] {
+  background: #fef3c7;
+  color: #713f12;
+}
+
+html[data-theme="light"] .fb-mobile-more-menu button:focus-visible {
+  outline-color: #854d0e;
+}
+
 html[data-theme="light"] #account-settings-menu {
   border-color: #cbd5e1 !important;
   background: #ffffff !important;
