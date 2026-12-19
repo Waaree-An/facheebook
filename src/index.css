@@ -1031,12 +1031,7 @@ html[data-theme="light"] select option {
   background-color: #ffffff;
 }
 
-html[data-theme="light"] .fb-home-hero {
-  color: #f8fafc !important;
-  border-color: rgba(128, 91, 18, 0.42) !important;
-  background-image: linear-gradient(135deg, #111619, #1b242a 58%, #080a0b) !important;
-}
-
+html[data-theme="light"] .fb-home-hero,
 html[data-theme="light"] .fb-themed-hero {
   color: #17202a !important;
   border-color: #e7e5e4 !important;
@@ -1104,14 +1099,20 @@ html[data-theme="light"] .fb-student-card .text-indigo-200 {
   border-color: #c7d2fe !important;
 }
 
+html[data-theme="light"] .fb-home-hero [class*="bg-white/"],
 html[data-theme="light"] .fb-themed-hero [class*="bg-white/"] {
   background-color: #f1f5f9 !important;
 }
 
+html[data-theme="light"] .fb-home-hero [class*="border-white/"],
 html[data-theme="light"] .fb-themed-hero [class*="border-white/"] {
   border-color: #cbd5e1 !important;
 }
 
+html[data-theme="light"] .fb-home-hero .text-white,
+html[data-theme="light"] .fb-home-hero .text-slate-100,
+html[data-theme="light"] .fb-home-hero .text-slate-200,
+html[data-theme="light"] .fb-home-hero .text-indigo-100,
 html[data-theme="light"] .fb-themed-hero .text-white,
 html[data-theme="light"] .fb-themed-hero .text-slate-100,
 html[data-theme="light"] .fb-themed-hero .text-slate-200,
@@ -1119,26 +1120,39 @@ html[data-theme="light"] .fb-themed-hero .text-indigo-100 {
   color: #17202a !important;
 }
 
+html[data-theme="light"] .fb-home-hero .text-slate-300,
 html[data-theme="light"] .fb-themed-hero .text-slate-300 {
   color: #475569 !important;
 }
 
+html[data-theme="light"] .fb-home-hero .text-slate-400,
+html[data-theme="light"] .fb-home-hero .text-slate-500,
 html[data-theme="light"] .fb-themed-hero .text-slate-400,
 html[data-theme="light"] .fb-themed-hero .text-slate-500 {
   color: #64748b !important;
 }
 
+html[data-theme="light"] .fb-home-hero .text-indigo-200,
+html[data-theme="light"] .fb-home-hero .text-indigo-300,
 html[data-theme="light"] .fb-themed-hero .text-indigo-200,
 html[data-theme="light"] .fb-themed-hero .text-indigo-300 {
   color: #4338ca !important;
 }
 
+html[data-theme="light"] .fb-home-hero .text-amber-100,
+html[data-theme="light"] .fb-home-hero .text-amber-200,
+html[data-theme="light"] .fb-home-hero .text-amber-300,
+html[data-theme="light"] .fb-home-hero .text-amber-400,
 html[data-theme="light"] .fb-themed-hero .text-amber-200,
 html[data-theme="light"] .fb-themed-hero .text-amber-300,
 html[data-theme="light"] .fb-themed-hero .text-amber-400 {
   color: #805b12 !important;
 }
 
+html[data-theme="light"] .fb-home-hero .text-rose-100,
+html[data-theme="light"] .fb-home-hero .text-rose-200,
+html[data-theme="light"] .fb-home-hero .text-rose-300,
+html[data-theme="light"] .fb-home-hero .text-rose-400,
 html[data-theme="light"] .fb-themed-hero .text-rose-100,
 html[data-theme="light"] .fb-themed-hero .text-rose-200,
 html[data-theme="light"] .fb-themed-hero .text-rose-300,
@@ -1146,11 +1160,16 @@ html[data-theme="light"] .fb-themed-hero .text-rose-400 {
   color: #9f1239 !important;
 }
 
+html[data-theme="light"] .fb-home-hero .text-emerald-100 {
+  color: #166534 !important;
+}
+
 html[data-theme="light"] .fb-themed-hero .fb-themed-hero-callout {
   background-color: #fff7ed !important;
   border-color: #fed7aa !important;
 }
 
+html[data-theme="light"] .fb-home-hero [class~="bg-slate-900"],
 html[data-theme="light"] .fb-themed-hero [class~="bg-slate-900"] {
   background-color: #f1f5f9 !important;
 }
@@ -1171,6 +1190,14 @@ html[data-theme="light"] .fb-themed-hero button[class~="hover:bg-rose-600"]:hove
 
 html[data-theme="light"] .fb-themed-hero [class~="hover:bg-rose-950/50"]:hover {
   background-color: #ffe4e6 !important;
+}
+
+html[data-theme="light"] .fb-home-hero .fb-home-secondary:focus-visible {
+  --tw-ring-color: #805b12 !important;
+}
+
+html[data-theme="light"] .fb-home-hero button[class~="focus-visible:ring-offset-slate-900"]:focus-visible {
+  --tw-ring-offset-color: #fffdf7 !important;
 }
 
 html[data-theme="light"] .fb-tip-category-menu {
@@ -1270,17 +1297,6 @@ html[data-theme="light"] #account-settings-menu button:hover {
 html[data-theme="light"] #account-settings-menu button.text-rose-300:hover {
   color: #be123c !important;
   background-color: #fff1f2 !important;
-}
-
-html[data-theme="light"] .fb-home-hero .text-slate-300,
-html[data-theme="light"] .fb-home-hero p {
-  color: #e2e8f0 !important;
-}
-
-html[data-theme="light"] .fb-home-hero .fb-home-secondary {
-  color: #17202a !important;
-  background-color: rgba(255, 255, 255, 0.96) !important;
-  border-color: rgba(255, 255, 255, 0.8) !important;
 }
 
 html[data-theme="light"] .fb-home-hero .fb-home-secondary:hover {
@@ -1391,20 +1407,32 @@ html[data-theme="light"] .fb-settings-panel [class~="hover:bg-slate-700"]:hover 
   color: #17202a !important;
 }
 
+html[data-theme="light"] .fb-overview-card {
+  border-color: #cbd5e1;
+  background: linear-gradient(145deg, #ffffff, #f8fafc);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, .07);
+}
+
+html[data-theme="light"] .fb-overview-primary {
+  border-color: #fcd34d;
+  background: linear-gradient(145deg, #fffbeb, #ffffff);
+}
+
 html[data-theme="light"] .fb-overview-label {
-  color: #e2e8f0;
+  color: #475569;
 }
 
 html[data-theme="light"] .fb-overview-card strong {
-  color: #ffffff;
+  color: #17202a;
 }
 
 html[data-theme="light"] .fb-overview-card small {
-  color: #cbd5e1;
+  color: #64748b;
 }
 
 html[data-theme="light"] .fb-overview-card .fb-overview-icon {
-  color: #f4c75b;
+  color: #805b12;
+  background: #fef3c7;
 }
 
 html[data-theme="light"] .text-rose-900,
