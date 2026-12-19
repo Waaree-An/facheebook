@@ -571,6 +571,42 @@ export const DocumentReader: React.FC<DocumentReaderProps> = ({ file }) => {
               </div>
             </>
           )}
+          {docx && file.dataUrl && (
+            <div className="flex shrink-0 items-center gap-0.5 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+              <button
+                type="button"
+                onClick={() => setZoom((value) => Math.max(0.5, Math.round((value - 0.1) * 100) / 100))}
+                disabled={zoom <= 0.5}
+                className="inline-flex h-10 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 disabled:opacity-40 sm:w-10"
+                aria-label="Zoom out document"
+                title="Zoom out document"
+              >
+                <Minus className="h-4 w-4" />
+              </button>
+              <span className="min-w-10 text-center text-[10px] font-semibold text-slate-600 sm:min-w-12 sm:text-xs">
+                {Math.round(zoom * 100)}%
+              </span>
+              <button
+                type="button"
+                onClick={() => setZoom((value) => Math.min(2, Math.round((value + 0.1) * 100) / 100))}
+                disabled={zoom >= 2}
+                className="inline-flex h-10 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 disabled:opacity-40 sm:w-10"
+                aria-label="Zoom in document"
+                title="Zoom in document"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoom(1)}
+                aria-label="Reset document zoom"
+                title="Reset document zoom to 100%"
+                className="min-h-10 rounded-lg bg-emerald-50 px-1 text-[10px] font-bold text-emerald-800 hover:bg-emerald-100 sm:px-2 sm:text-xs"
+              >
+                Reset
+              </button>
+            </div>
+          )}
         </div>
       </header>
 
@@ -625,7 +661,7 @@ export const DocumentReader: React.FC<DocumentReaderProps> = ({ file }) => {
         {docx && file.dataUrl && !loadError && (
           <div className={`fb-docx-preview fb-preview-paper mx-auto max-w-5xl rounded-md p-3 shadow-sm sm:p-6 ${isLoading ? 'hidden' : ''}`}>
             <div ref={docxStylesRef} />
-            <div ref={docxBodyRef} />
+            <div ref={docxBodyRef} style={{ zoom }} />
           </div>
         )}
         {pptx && (
