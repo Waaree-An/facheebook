@@ -361,7 +361,7 @@ export const StudyTipsHub: React.FC<StudyTipsHubProps> = ({
 
       {/* Tip of the Day Featured Card */}
       {tipOfTheDay && (
-        <div className="min-w-0 overflow-hidden bg-gradient-to-r from-[#1B242A] to-[#111619] border border-amber-300/20 rounded-3xl p-4 sm:p-6 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="fb-themed-hero min-w-0 overflow-hidden bg-gradient-to-r from-[#1B242A] to-[#111619] border border-amber-300/20 rounded-3xl p-4 sm:p-6 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex min-w-0 w-full items-start gap-3 sm:gap-4">
             <div className="w-12 h-12 rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center font-black flex-shrink-0 shadow-md shadow-amber-400/30">
               <Award className="w-6 h-6" />
