@@ -1,263 +1,120 @@
 # FacheeBook
 
-### Learn. Organize. Grow.
+### Make room for learning.
 
-FacheeBook is a student-centered learning platform built to make academic life more organized, accessible, and productive.
+FacheeBook is a student-focused study space for organizing learning materials, building steady study habits, and revisiting what you learn.
 
-From managing study materials and tracking learning progress to accessing AI-powered study assistance and connecting with other students, FacheeBook brings essential learning tools together in one place.
+![FacheeBook landing page](docs/assets/facheebook-landing.png)
 
----
+## What you can do
 
-## Overview
+- **Organize a study library** with notes, links, and document attachments.
+- **Keep moving** with reading progress, daily goals, study dates, and review reminders.
+- **Practice actively** with flashcards, quizzes, and a focus timer.
+- **Get AI study help** for summaries, quizzes, and study tips using Gemini.
+- **Share with the community** by publishing study tips and materials for moderation.
+- **Choose local or account-based use.** The library works on-device; Supabase accounts enable supported cloud features.
+- **Use the Android app** through the included Capacitor project.
 
-FacheeBook is designed around the everyday needs of students, providing tools to support independent learning, academic organization, and collaboration.
+The app is under active development. Features and release readiness should be verified against the current build before distribution.
 
-### Key Features
+## Get started
 
-- **Personal Dashboard** – A daily starting point for study goals, reminders, upcoming events, and learning activities.
-- **Study Library** – Organize, search, manage, and access academic materials.
-- **Study Tools** – Access productivity tools, including a study timer and learning progress tracking.
-- **AI Study Assistance** – Generate study summaries, quizzes, and study tips using Google's Gemini API.
-- **Student Community** – Share learning materials and study tips, interact with other students, and discover shared resources.
-- **Cloud Synchronization** – Sync supported study data across devices using authenticated Supabase accounts.
-- **Offline Support** – Continue using core library features with locally stored data.
-- **Android Application** – Access FacheeBook through its Capacitor-based Android project.
+### Requirements
 
-## Screenshots
+- Node.js and npm
+- Android Studio and the Android SDK for Android builds
 
-<!-- Replace these placeholders with actual application screenshots. -->
-
-| Home Dashboard | Study Library |
-|:---:|:---:|
-| Add home screenshot here | Add library screenshot here |
-
-| Student Community | Study Tools |
-|:---:|:---:|
-| Add community screenshot here | Add study tools screenshot here |
-
-## Technology Stack
-
-| Component | Technology |
-|---|---|
-| Frontend | React 19, TypeScript |
-| Build Tool | Vite |
-| Styling | Tailwind CSS 4 |
-| Backend | Node.js, Express 4 |
-| Mobile | Capacitor 8 |
-| Database & Authentication | Supabase |
-| AI Integration | Google GenAI SDK |
-| Icons | Lucide React |
-| Animations | Motion |
-| Build & Development | esbuild, tsx |
-
-Dependencies and their versions are defined in `package.json` and `package-lock.json`.
-
-## Project Structure
-
-```text
-FacheeBook/
-├── android/                  # Native Android project
-├── src/                      # Frontend application source
-├── scripts/                  # Development and utility scripts
-├── supabase/
-│   └── migrations/           # Database migrations
-├── server.ts                 # Express server entry point
-├── index.html                # Frontend HTML entry point
-├── capacitor.config.ts       # Capacitor configuration
-├── vite.config.ts            # Vite configuration
-├── tsconfig.json             # TypeScript configuration
-├── package.json              # Dependencies and npm scripts
-├── package-lock.json         # npm lockfile
-├── bun.lock                  # Bun lockfile
-├── .env.example              # Environment template
-└── PROJECT_HANDOVER.md       # Technical handover and project plan
-```
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js (compatible with the project dependencies)
-- npm
-- Git
-- Android Studio and Android SDK (for Android development)
-
-### 1. Clone the repository
-
-```bash
-git clone YOUR_REPOSITORY_URL
-cd FacheeBook
-```
-
-Replace `YOUR_REPOSITORY_URL` with the actual repository URL.
-
-### 2. Install dependencies
+### Install and run
 
 ```bash
 npm ci
+npm run dev
 ```
 
-### 3. Configure environment variables
+Open [http://localhost:3000](http://localhost:3000) for the landing page or [http://localhost:3000/app](http://localhost:3000/app) for the study app. `PORT` can be set to use a different port.
 
-Copy the environment template:
-
-```bash
-cp .env.example .env.local
-```
-
-On Windows PowerShell:
+The local library is available without cloud credentials. To enable Supabase authentication and cloud features, copy the environment template and set the values for your project:
 
 ```powershell
 Copy-Item .env.example .env.local
 ```
 
-Edit `.env.local` and configure the variables required for your development environment.
+For macOS or Linux, use `cp .env.example .env.local`. Keep real credentials in `.env.local`; never commit that file.
 
-See the Environment Configuration section below.
-
-### 4. Start development
-
-```bash
-npm run dev
-```
-
-The development command runs the application through `tsx server.ts`.
-
-Inspect the server configuration for the local address and port.
-
-## Environment Configuration
-
-FacheeBook uses environment variables to configure cloud services, AI integration, and server behavior.
+## Configuration
 
 | Variable | Purpose |
-|---|---|
-| `VITE_SUPABASE_URL` | Supabase project URL |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key |
-| `GEMINI_API_KEY` | Enables actual Gemini AI generation |
-| `GEMINI_MODEL` | Primary Gemini model |
-| `GEMINI_FALLBACK_MODELS` | Alternative models when the primary is unavailable |
-| `AI_MAX_ATTEMPTS` | Retry attempts for transient AI failures |
-| `AI_TIMEOUT_MS` | AI request timeout |
-| `PORT` | Express server port (default: 3000) |
-| `PUBLIC_SITE_URL` | Public HTTPS website origin |
-| `VITE_API_BASE_URL` | Hosted API origin for Android builds |
-| `API_ALLOWED_ORIGINS` | Additional permitted browser origins |
+| --- | --- |
+| `VITE_SUPABASE_URL` | Supabase project URL. |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key. The legacy `VITE_SUPABASE_ANON_KEY` is also accepted. |
+| `GEMINI_API_KEY` | Optional server-side key for real Gemini-generated content. Without it, AI endpoints return labeled fallback content. |
+| `GEMINI_MODEL` | Primary Gemini model. |
+| `GEMINI_FALLBACK_MODELS` | Comma-separated fallback models. |
+| `AI_MAX_ATTEMPTS` | Retry attempts for transient model errors. |
+| `AI_ATTEMPT_TIMEOUT_MS` | Per-attempt AI timeout in milliseconds. |
+| `AI_TIMEOUT_MS` | Overall AI request timeout in milliseconds. |
+| `PORT` | HTTP server port; defaults to `3000`. |
+| `PUBLIC_SITE_URL` | Public HTTPS origin used for canonical metadata and the sitemap. |
+| `VITE_API_BASE_URL` | Hosted API origin embedded in Android web assets at build time. |
+| `API_ALLOWED_ORIGINS` | Additional exact browser origins allowed to call the API. |
 
-Not all variables are mandatory. Supabase configuration is needed for cloud features, while `GEMINI_API_KEY` enables actual AI generation.
+The server loads `.env` and then `.env.local`, with local values taking precedence. Only Supabase publishable/legacy anon keys belong in `VITE_` variables; never put a Supabase secret or service-role key in browser configuration.
 
-The server loads `.env` first and `.env.local` afterward, with local values taking precedence.
+## Build and verify
 
-### Security
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Start the Express-backed development server. |
+| `npm run build` | Build the Vite frontend and bundle the server to `dist/server.cjs`. |
+| `npm start` | Run the production server. |
+| `npm run preview` | Preview the frontend build with Vite. |
+| `npm run lint` | Run TypeScript type-checking (`tsc --noEmit`). |
+| `npm run clean` | Remove generated `dist` output. |
+| `node smoke-test.cjs` | Run production browser smoke checks; see the script for Chrome and server requirements. |
 
-- Never commit `.env.local` or other files containing real credentials.
-- Keep `.env.example` limited to placeholder values.
-- Never expose Supabase service-role credentials in frontend code.
-- Use authenticated access and database Row Level Security (RLS) policies for cloud data.
-- CORS restrictions do not replace authentication or API security controls.
-
-## Available Commands
-
-| Command | Description |
-|---|---|
-| `npm run dev` | Start the development server |
-| `npm run build` | Build the frontend and bundle the server |
-| `npm start` | Run the production server |
-| `npm run preview` | Preview the frontend production build |
-| `npm run lint` | Run TypeScript type checking |
-| `npm run clean` | Remove configured build output |
-
-**Note:** Despite its name, `npm run lint` executes `tsc --noEmit`; it does not run a dedicated linting tool.
-
-The production build generates frontend assets and bundles `server.ts` into `dist/server.cjs`.
-
-## Cloud Synchronization
-
-FacheeBook supports account-based synchronization through Supabase.
-
-Supported synchronized data includes:
-
-- Study materials and their metadata.
-- Personal study tips.
-
-Important synchronization behavior:
-
-- Each authenticated account has its own separate library.
-- Existing signed-out device data remains local until the user explicitly chooses **Review and import**.
-- Import merges records by ID and provides duplicate handling.
-- Changes synchronize automatically when online.
-- Deletions are represented by synchronization tombstones.
-- Conflicting records are resolved using their timestamps, with the account copy winning ties.
-
-**Synchronization limitations:** Attachment files, voice recordings, flashcards, study goals, timer state, and other progress data are not included in the current cloud synchronization implementation.
-
-### Required Database Migrations
-
-Apply the following migrations in order using the Supabase SQL Editor:
-
-```text
-202610160001_facheebook_cloud.sql
-202610190001_student_profiles_and_ids.sql
-202610200001_study_data_sync.sql
-```
-
-Community features require additional migrations, also applied in order:
-
-```text
-202610240001_community_tips.sql
-202610240002_community_materials.sql
-202610240003_community_material_media.sql
-202610240004_community_post_interactions.sql
-```
-
-Refer to `PROJECT_HANDOVER.md` for additional migration and implementation details.
-
-## AI Integration
-
-FacheeBook integrates Google's Gemini API through three server endpoints:
-
-```text
-/api/study-summary
-/api/ai-generate-quiz
-/api/ai-study-tip
-```
-
-Every AI response includes a `source` field:
-
-| Source | Meaning |
-|---|---|
-| `ai` | Content generated by Gemini |
-| `fallback` | Sample content provided when AI generation is unavailable |
-
-The application also handles transient upstream failures and quota exhaustion through retry and fallback-model selection.
-
-To inspect available models for your API key:
+Before submitting changes, run:
 
 ```bash
-node scripts/probe-models.mjs
+npm run lint
+npm run build
 ```
 
-Check server readiness through:
+The smoke test checks the production health endpoint and AI responses. It expects a production server at `APP_URL` (default `http://localhost:4002`) and a locally installed Google Chrome; real Gemini response checks also require `GEMINI_API_KEY`.
 
-```text
-GET /api/health
-```
+## AI API
 
-This endpoint reports AI configuration and the available model chain without exposing API credentials.
+The Express server exposes:
 
-## Android Development
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/health` | Readiness information without returning API credentials. |
+| `POST /api/study-summary` | Generate study takeaways from material details. |
+| `POST /api/ai-generate-quiz` | Generate quiz questions. |
+| `POST /api/ai-study-tip` | Generate a study tip. |
 
-FacheeBook includes a native Android project powered by Capacitor.
+AI responses include `source: "ai"` or `source: "fallback"` so clients can distinguish generated content from offline fallback content. `GEMINI_API_KEY` is used by the server and must not be exposed in frontend code.
 
-Before building an Android release:
+## Supabase setup
 
-1. Configure the hosted Express API origin.
-2. Build the frontend and server.
-3. Synchronize the Android project.
-4. Build and test the Android application.
+Apply the migrations from `supabase/migrations/` in this order using the Supabase SQL Editor:
 
-Set `VITE_API_BASE_URL` to the hosted Express server's HTTPS origin before building the web assets.
+1. `202610160001_facheebook_cloud.sql`
+2. `202610190001_student_profiles_and_ids.sql`
+3. `202610200001_study_data_sync.sql`
+4. `202610240001_community_tips.sql`
+5. `202610240002_community_materials.sql`
+6. `202610240003_community_material_media.sql`
+7. `202610240004_community_post_interactions.sql`
+8. `202612170001_immutable_student_profile_ids.sql`
 
-Example PowerShell workflow:
+Community sharing requires a signed-in Supabase account and the community migrations. Local demo accounts do not publish community posts.
+
+Cloud sync currently covers study-material records and personal study tips, not attachment files or every study feature. Attachments, voice recordings, flashcards, goals, timer state, and other progress data remain local. Existing signed-out data stays on the device until the user explicitly imports it into an account.
+
+## Android
+
+For Android AI/API requests, set `VITE_API_BASE_URL` to the hosted Express server's HTTPS origin before building the web assets. Then build and sync the Capacitor project:
 
 ```powershell
 npm run build
@@ -265,66 +122,33 @@ npx cap sync android
 .\android\gradlew.bat -p android assembleDebug --no-daemon
 ```
 
-For release distribution, complete signing, redirect configuration, privacy policy, data-safety declarations, and Play Console testing.
+Release distribution additionally requires signing, redirect configuration, privacy and data-safety review, and device testing.
 
-## Testing and Verification
-
-FacheeBook includes a production smoke-testing script:
-
-```bash
-node smoke-test.cjs
-```
-
-The script uses headless Chrome and checks server readiness and the three AI endpoints, including whether they return actual AI-generated content.
-
-To use a different host or port, configure `APP_URL`. Its default is:
+## Project layout
 
 ```text
-http://localhost:4002
+src/
+  components/       React interface components
+  lib/              Authentication and Supabase client
+  utils/            Storage, sync, documents, goals, and study logic
+supabase/
+  migrations/       Database schema and policy migrations
+android/            Capacitor Android project
+docs/               Setup, feature, and testing notes
+public/             Static web assets
+server.ts           Express API and web server
 ```
 
-Additional manual verification instructions are available in:
+## Further reading
 
-- `FEATURE_TESTING.md`
-- `FEATURE_05_STUDY_TIMER.md`
+- [Feature testing guide](docs/FEATURE_TESTING.md)
+- [Supabase setup](docs/SUPABASE-SETUP.md) and [authentication setup](docs/SUPABASE_AUTH_SETUP.md)
+- [Study timer notes](docs/FEATURE_05_STUDY_TIMER.md)
+- [Backup and import/export notes](docs/FEATURE_06_BACKUP_IMPORT_EXPORT.md)
+- [Project handover](docs/PROJECT_HANDOVER.md)
 
-## Development Status
+## Contributing and license
 
-FacheeBook is an actively developed project.
+Bug reports and focused improvements are welcome. Include steps to reproduce issues and the commands used to verify changes.
 
-The existing implementation includes local study-data management, account-based synchronization, AI integration, community sharing, study tools, and an Android application project.
-
-However, implementation status should not be confused with release readiness.
-
-The current verification record indicates that edited TypeScript/TSX files passed syntax transpilation, but a complete TypeScript check and production build still need to be run in an environment with successful dependency installation.
-
-Before considering a release, run:
-
-```bash
-npm ci
-npm run lint
-npm run build
-```
-
-Also perform functional testing across supported browsers, Android devices, and separate user accounts.
-
-See `PROJECT_HANDOVER.md` for the project audit, known issues, and next-version development plan.
-
-## Contributing
-
-Contributions, suggestions, and bug reports are welcome.
-
-Before making significant changes:
-
-1. Review the existing project structure.
-2. Understand the current implementation.
-3. Avoid introducing breaking changes to existing local data.
-4. Test changes before submitting them.
-
-## License
-
-License information should be added here before public distribution.
-
----
-
-**FacheeBook — Supporting students beyond the classroom.**
+This repository does not currently include a `LICENSE` file. No open-source license is declared; contact the maintainer before redistributing it.

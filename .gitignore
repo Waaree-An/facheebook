@@ -14,6 +14,7 @@ android/.gradle/
 android/local.properties
 android/app/build/
 android/build/
+.kilo/
 
 # Android signing credentials (never commit these)
 *.jks
