@@ -15,6 +15,7 @@ android/local.properties
 android/app/build/
 android/build/
 .kilo/
+dom.html
 
 # Android signing credentials (never commit these)
 *.jks
