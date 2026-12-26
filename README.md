@@ -1,8 +1,12 @@
 # FacheeBook
 
+[![CI](https://github.com/anuwar-abdujebar/facheebook/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/anuwar-abdujebar/facheebook/actions/workflows/ci.yml)
+
 ### Make room for learning.
 
 FacheeBook is a student-focused study space for organizing learning materials, building steady study habits, and revisiting what you learn.
+
+[Live site](https://facheebook.onrender.com) · [Open the study app](https://facheebook.onrender.com/app)
 
 ![FacheeBook landing page](docs/assets/facheebook-landing.png)
 
@@ -67,7 +71,7 @@ For macOS or Linux, use `cp .env.example .env.local`. Keep real credentials in `
 | `AI_ATTEMPT_TIMEOUT_MS` | Per-attempt AI timeout in milliseconds. |
 | `AI_TIMEOUT_MS` | Overall AI request timeout in milliseconds. |
 | `PORT` | HTTP server port; defaults to `3000`. |
-| `PUBLIC_SITE_URL` | Public HTTPS origin used for canonical metadata and the sitemap. |
+| `PUBLIC_SITE_URL` | Optional public HTTPS origin for canonical metadata and the sitemap. Render's `RENDER_EXTERNAL_URL` is used when this is unset. |
 | `VITE_API_BASE_URL` | Hosted API origin embedded in Android web assets at build time. |
 | `API_ALLOWED_ORIGINS` | Additional exact browser origins allowed to call the API. |
 
@@ -81,6 +85,7 @@ The server loads `.env` and then `.env.local`, with local values taking preceden
 | `npm run build` | Build the Vite frontend and bundle the server to `dist/server.cjs`. |
 | `npm start` | Run the production server. |
 | `npm run preview` | Preview the frontend build with Vite. |
+| `npm test` | Run the unit tests for authentication, cloud sync, and spaced repetition. |
 | `npm run lint` | Run TypeScript type-checking (`tsc --noEmit`). |
 | `npm run clean` | Remove generated `dist` output. |
 | `node smoke-test.cjs` | Run production browser smoke checks; see the script for Chrome and server requirements. |
@@ -88,6 +93,7 @@ The server loads `.env` and then `.env.local`, with local values taking preceden
 Before submitting changes, run:
 
 ```bash
+npm test
 npm run lint
 npm run build
 ```
@@ -146,21 +152,19 @@ src/
 supabase/
   migrations/       Database schema and policy migrations
 android/            Capacitor Android project
-docs/               Setup, feature, and testing notes
+docs/               Setup and product/testing guides, plus sample materials
 public/             Static web assets
 server.ts           Express API and web server
 ```
 
 ## Further reading
 
-- [Feature testing guide](docs/FEATURE_TESTING.md)
-- [Supabase setup](docs/SUPABASE-SETUP.md) and [authentication setup](docs/SUPABASE_AUTH_SETUP.md)
-- [Study timer notes](docs/FEATURE_05_STUDY_TIMER.md)
-- [Backup and import/export notes](docs/FEATURE_06_BACKUP_IMPORT_EXPORT.md)
-- [Project handover](docs/PROJECT_HANDOVER.md)
+- [Testing guide](docs/TESTING.md)
+- [Supabase setup and cloud-data guide](docs/SUPABASE-SETUP.md)
+- [Product direction and student usability guide](docs/PRODUCT-AND-USABILITY-GUIDE.md)
 
 ## Contributing and license
 
-Bug reports and focused improvements are welcome. Include steps to reproduce issues and the commands used to verify changes.
+Bug reports, ideas, and focused improvements are welcome. See [Contributing](CONTRIBUTING.md) for the development checks and pull request expectations, and [Security](SECURITY.md) for private vulnerability reporting.
 
-This repository does not currently include a `LICENSE` file. No open-source license is declared; contact the maintainer before redistributing it.
+FacheeBook is licensed under the [MIT License](LICENSE). It permits use, modification, and redistribution, including commercially, provided the copyright and license notice are retained. The software is provided without warranty.
