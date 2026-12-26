@@ -5,6 +5,7 @@ import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import { rateLimit } from "express-rate-limit";
 import dotenv from "dotenv";
+import { resolvePublicSiteUrl } from "./serverConfig";
 
 // Load env files before any endpoint reads process.env.
 // `.env` holds shared defaults; `.env.local` holds developer secrets (e.g. GEMINI_API_KEY)
@@ -186,23 +187,11 @@ async function generateWithRetry(
 const app = express();
 if (process.env.NODE_ENV === "production") app.set("trust proxy", 1);
 const PORT = Number(process.env.PORT) || 3000;
-const PUBLIC_SITE_URL = (() => {
-  const configuredUrl = process.env.PUBLIC_SITE_URL?.trim();
-  if (!configuredUrl) return null;
-  const parsedUrl = new URL(configuredUrl);
-  if (
-    !["http:", "https:"].includes(parsedUrl.protocol) ||
-    parsedUrl.username ||
-    parsedUrl.password ||
-    parsedUrl.search ||
-    parsedUrl.hash ||
-    (process.env.NODE_ENV === "production" && parsedUrl.protocol !== "https:") ||
-    (parsedUrl.pathname !== "/" && parsedUrl.pathname !== "")
-  ) {
-    throw new Error("PUBLIC_SITE_URL must be a public HTTPS origin in production, without a path, credentials, query, or fragment.");
-  }
-  return parsedUrl.origin;
-})();
+const PUBLIC_SITE_URL = resolvePublicSiteUrl(
+  process.env.PUBLIC_SITE_URL,
+  process.env.RENDER_EXTERNAL_URL,
+  process.env.NODE_ENV === "production",
+);
 const API_ALLOWED_ORIGINS = new Set([
   "https://localhost",
   "http://localhost",
