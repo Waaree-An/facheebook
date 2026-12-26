@@ -6,6 +6,18 @@ FacheeBook is a student-focused study space for organizing learning materials, b
 
 ![FacheeBook landing page](docs/assets/facheebook-landing.png)
 
+## Mobile app preview
+
+These are browser-emulated mobile views, not captures from a physical Android device.
+
+| Sign in | Home | Study library |
+| --- | --- | --- |
+| <img src="docs/assets/mobile-signin.png" width="180" alt="Mobile student sign-in screen"> | <img src="docs/assets/mobile-home.png" width="180" alt="Mobile home dashboard with study progress"> | <img src="docs/assets/mobile-library.png" width="180" alt="Mobile study library with reading progress"> |
+
+| Daily plan | Progress and roadmap | Focus timer |
+| --- | --- | --- |
+| <img src="docs/assets/mobile-today.png" width="180" alt="Mobile daily reading and review goals"> | <img src="docs/assets/mobile-progress.png" width="180" alt="Mobile progress and study roadmap"> | <img src="docs/assets/mobile-timer.png" width="180" alt="Mobile focus sprint timer"> |
+
 ## What you can do
 
 - **Organize a study library** with notes, links, and document attachments.
