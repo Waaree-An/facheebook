@@ -1,4 +1,4 @@
-FACHEEBOOK SAMPLE STUDY MATERIAL
+FACHEEBOOK SAMPLE MATERIAL: INTRODUCTION TO ALGORITHMS
 
 MATERIAL DETAILS — COPY THESE INTO “ADD STUDY MATERIAL”
 
@@ -228,4 +228,4 @@ Without looking back, explain:
 
 Then check your explanation against this document and note one idea you want to review.
 
-END OF SAMPLE MATERIAL, ....Waaree loves u All
+END OF SAMPLE MATERIAL
